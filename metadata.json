@@ -1,0 +1,6 @@
+{
+  "name": "ArcheryClock Pro — World Archery Competition Timer",
+  "description": "Aplikasi timer panahan profesional berstandar World Archery dengan suara peluit otomatis, mode kualifikasi, eliminasi, alternate shoot, shoot-off, emergency stop, dan sinkronisasi nirkabel ke layar TV digital.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
