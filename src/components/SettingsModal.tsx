@@ -795,8 +795,9 @@ export function SettingsModal({
                     {(
                       [
                         ['none', 'Nonaktif'],
-                        ['individual', 'Individu'],
-                        ['team', 'Beregu / Team'],
+                        ['individual', 'Individu (20d)'],
+                        ['team', 'Beregu (120d)'],
+                        ['mix_team', 'Mix Team (80d)'],
                       ] as [AlternateMode, string][]
                     ).map(([m, label]) => (
                       <button
@@ -807,21 +808,32 @@ export function SettingsModal({
                             alternateMode: m,
                             showScoreboard: m !== 'none',
                             shootDuration:
-                              m !== 'none' && settings.shootDuration > 60
-                                ? 20
-                                : settings.shootDuration,
-                            warningThreshold:
-                              m !== 'none' && settings.warningThreshold > 10
-                                ? 5
-                                : settings.warningThreshold,
-                            teamAName:
                               m === 'team'
+                                ? 120
+                                : m === 'mix_team'
+                                  ? 80
+                                  : m === 'individual'
+                                    ? 20
+                                    : settings.shootDuration,
+                            warningThreshold:
+                              m === 'team'
+                                ? 30
+                                : m === 'mix_team'
+                                  ? 20
+                                  : m === 'individual'
+                                    ? 5
+                                    : settings.warningThreshold,
+                            alternateArrowsPerSet:
+                              m === 'team' ? 6 : m === 'mix_team' ? 4 : 3,
+                            totalEnds: m === 'individual' ? 5 : 4,
+                            teamAName:
+                              m === 'team' || m === 'mix_team'
                                 ? 'TIM A'
                                 : m === 'individual'
                                   ? 'PEMANAH A'
                                   : settings.teamAName,
                             teamBName:
-                              m === 'team'
+                              m === 'team' || m === 'mix_team'
                                 ? 'TIM B'
                                 : m === 'individual'
                                   ? 'PEMANAH B'

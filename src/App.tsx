@@ -374,6 +374,15 @@ export default function App() {
         onJumpWave={(waveIndex) =>
           sendCommand({ type: 'JUMP_TO_WAVE', payload: { waveIndex } })
         }
+        onSelectFirstShooter={(side) =>
+          sendCommand({
+            type: 'SET_ALTERNATE_FIRST',
+            payload: { alternateFirstShooter: side },
+          })
+        }
+        onSwitchAlternateTurn={() =>
+          sendCommand({ type: 'SWITCH_ALTERNATE_TURN' })
+        }
       />
 
       {/* Judge Control Dock (Always available on Touch devices in Fullscreen, hidden in TV Display Mode) */}

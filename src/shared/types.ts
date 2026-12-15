@@ -10,7 +10,7 @@ export type SeriesLabelMode = 'practice' | 'series' | 'qualification';
 
 export type SequenceMode = 'single' | 'AB' | 'ABC' | 'AB-CD';
 
-export type AlternateMode = 'none' | 'individual' | 'team';
+export type AlternateMode = 'none' | 'individual' | 'team' | 'mix_team';
 
 export type BuzzerProfile = 'whistle' | 'horn' | 'buzzer' | 'bell';
 
@@ -138,6 +138,11 @@ export interface TimerState {
   alternateTurnIndex: number;
   alternateTotalTurns: number;
   alternateActiveSide: 'A' | 'B';
+  alternateRemainingMsA: number;
+  alternateRemainingMsB: number;
+  alternateArrowsShotA: number;
+  alternateArrowsShotB: number;
+  alternateRotationPhase: number;
   shootOffActive: boolean;
   shootOffType: 'individual' | 'team';
   makeUpActive: boolean;
@@ -174,6 +179,9 @@ export type TimerCommandType =
   | 'PREV_END'
   | 'NEXT_SESSION'
   | 'PREV_SESSION'
+  | 'SWITCH_ALTERNATE_TURN'
+  | 'SET_ALTERNATE_FIRST'
+  | 'SET_ALTERNATE_MODE'
   | 'TEST_WHISTLE';
 
 export interface TimerCommand {
@@ -190,6 +198,8 @@ export interface TimerCommand {
     makeUpLabel?: string;
     waveIndex?: number;
     whistleCount?: 1 | 2 | 3 | 5;
+    alternateFirstShooter?: 'A' | 'B';
+    alternateMode?: AlternateMode;
   };
 }
 
@@ -307,29 +317,29 @@ export const WORLD_ARCHERY_PRESETS: CompetitionPreset[] = [
   },
   {
     id: 'wa-elim-team-alt',
-    name: 'WA Final Beregu Alternate (20d/Panah)',
+    name: 'WA Beregu Alternate (120d Pool Tim)',
     category: 'Alternate Shoot Beregu',
-    description: 'Final beregu bergantian Tim A vs Tim B: 20d per anak panah, 6 panah/set.',
+    description: 'Beregu bergantian Tim A & Tim B: 10d persiapan, 120d pool waktu per tim (6 panah/set).',
     roundType: 'final',
     prepDuration: 10,
-    shootDuration: 20,
-    warningThreshold: 5,
+    shootDuration: 120,
+    warningThreshold: 30,
     sequenceMode: 'single',
     alternateMode: 'team',
     alternateArrowsPerSet: 6,
     totalEnds: 4,
   },
   {
-    id: 'wa-mixed-team-80',
-    name: 'WA Mixed Team (4 Panah · 80d)',
-    category: 'Mixed Team',
-    description: 'Format beregu campuran 4 anak panah: 10d persiapan, 80d tembak, 20d kuning.',
-    roundType: 'elimination',
+    id: 'wa-mixed-team-alt',
+    name: 'WA Mix Team Alternate (80d Pool Tim)',
+    category: 'Alternate Shoot Mix Team',
+    description: 'Beregu campuran bergantian Tim A & Tim B: 10d persiapan, 80d pool waktu per tim (4 panah/set).',
+    roundType: 'final',
     prepDuration: 10,
     shootDuration: 80,
     warningThreshold: 20,
     sequenceMode: 'single',
-    alternateMode: 'none',
+    alternateMode: 'mix_team',
     alternateArrowsPerSet: 4,
     totalEnds: 4,
   },

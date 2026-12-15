@@ -1,0 +1,2175 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ArcheryClock Pro — World Archery Competition Timer</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='46' fill='%231e293b' stroke='%23f59e0b' stroke-width='4'/%3E%3Ccircle cx='50' cy='50' r='38' fill='%230284c7'/%3E%3Ccircle cx='50' cy='50' r='26' fill='%23dc2626'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23eab308'/%3E%3Ccircle cx='50' cy='50' r='4' fill='%230f172a'/%3E%3Cline x1='15' y1='85' x2='85' y2='15' stroke='%23ffffff' stroke-width='4' stroke-linecap='round'/%3E%3Cpolygon points='85,15 75,18 82,25' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <!-- Google Fonts: Barlow Condensed (Display), Plus Jakarta Sans (UI), JetBrains Mono (Timer Numbers) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Barlow Condensed"', 'sans-serif'],
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .font-timer {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    @keyframes marquee-scroll {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-50%); }
+    }
+    .animate-marquee {
+      display: inline-flex;
+      white-space: nowrap;
+      will-change: transform;
+      animation: marquee-scroll 24s linear infinite;
+    }
+    .animate-marquee:hover {
+      animation-play-state: paused;
+    }
+    @keyframes emergency-pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .animate-emergency {
+      animation: emergency-pulse 0.65s ease-in-out infinite;
+    }
+    @keyframes blink-notice {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.2; }
+    }
+    .animate-blink {
+      animation: blink-notice 0.85s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-50 antialiased selection:bg-emerald-500/30">
+  <div id="app" class="h-[100dvh] w-screen overflow-hidden flex flex-col bg-slate-100 dark:bg-[#04070C] text-slate-900 dark:text-slate-50 transition-colors relative">
+    
+    <!-- Top Header Bar -->
+    <header id="topBar" class="flex items-center justify-between gap-4 px-4 sm:px-6 py-2.5 border-b border-slate-200 dark:border-slate-800/90 bg-white/95 dark:bg-slate-950/95 shrink-0">
+      <div class="flex items-center gap-3">
+        <!-- SVG Logo Emblem -->
+        <div class="w-8 h-8 rounded-full bg-slate-900 border border-slate-700 flex items-center justify-center p-1 shrink-0 shadow-sm">
+          <svg viewBox="0 0 100 100" class="w-full h-full">
+            <circle cx="50" cy="50" r="46" fill="#1e293b" stroke="#f59e0b" stroke-width="4"/>
+            <circle cx="50" cy="50" r="38" fill="#0284c7"/>
+            <circle cx="50" cy="50" r="26" fill="#dc2626"/>
+            <circle cx="50" cy="50" r="14" fill="#eab308"/>
+            <circle cx="50" cy="50" r="4" fill="#0f172a"/>
+            <!-- Arrow -->
+            <line x1="15" y1="85" x2="85" y2="15" stroke="#f8fafc" stroke-width="3" stroke-linecap="round"/>
+            <polygon points="85,15 75,18 82,25" fill="#f8fafc"/>
+          </svg>
+        </div>
+        <span class="font-display font-extrabold text-xl sm:text-2xl tracking-wide text-slate-900 dark:text-white whitespace-nowrap">
+          ArcheryClock Pro
+        </span>
+      </div>
+
+      <nav class="flex items-center gap-3 sm:gap-5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
+        <button type="button" id="btnOpenSettings" class="hover:text-emerald-500 transition-colors flex items-center gap-1.5 cursor-pointer py-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+          <span>Pengaturan WA</span>
+        </button>
+        <button type="button" id="btnToggleTheme" class="hidden sm:flex hover:text-emerald-500 transition-colors items-center gap-1.5 cursor-pointer py-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+          <span id="themeLabel">Mode Terang</span>
+        </button>
+        <button type="button" id="btnFullscreen" class="flex hover:text-emerald-500 transition-colors items-center gap-1.5 cursor-pointer py-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>
+          <span>Layar Penuh</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Fullscreen Floating Controls bar (visible when fullscreen) -->
+    <div id="fsCornerBar" class="hidden flex items-center justify-end gap-2 px-4 sm:px-6 pt-2 shrink-0 z-30">
+      <button type="button" id="btnToggleFsControls" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-900/80 text-xs font-bold text-slate-200 hover:bg-slate-800 cursor-pointer">
+        Sembunyikan Tombol
+      </button>
+      <button type="button" id="btnExitFs" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-900/80 text-xs font-bold text-slate-200 hover:bg-slate-800 cursor-pointer">
+        Keluar Penuh
+      </button>
+    </div>
+
+    <!-- Main Landscape Timer Stage -->
+    <main class="flex-1 min-h-0 flex flex-col justify-between gap-2.5 px-3 sm:px-6 py-2 sm:py-3">
+      <div id="stageBox" class="flex-1 min-h-0 rounded-2xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#070B13] px-4 sm:px-8 py-3 sm:py-5 flex flex-col lg:flex-row items-center justify-between gap-4 lg:gap-8 relative overflow-hidden transition-colors duration-150">
+        
+        <!-- Side Traffic Light Tower (Red - Yellow - Green) -->
+        <div class="flex flex-row lg:flex-col items-center justify-center gap-3 sm:gap-4 p-3 sm:p-4 rounded-2xl bg-slate-900/95 border border-slate-700/80 shadow-lg shrink-0" aria-label="Lampu Sinyal">
+          <!-- RED LAMP -->
+          <div id="lampRed" class="w-14 h-14 sm:w-16 sm:h-16 lg:w-20 lg:h-20 xl:w-24 xl:h-24 rounded-full transition-all duration-150 border-2 border-red-300 bg-red-500 shadow-[0_0_35px_rgba(239,68,68,0.9)] flex items-center justify-center">
+            <span class="font-display font-bold text-xs sm:text-sm text-white tracking-wider">STOP</span>
+          </div>
+          <!-- YELLOW LAMP -->
+          <div id="lampYellow" class="w-14 h-14 sm:w-16 sm:h-16 lg:w-20 lg:h-20 xl:w-24 xl:h-24 rounded-full transition-all duration-150 border-2 border-amber-900/40 bg-amber-950/40 opacity-35 flex items-center justify-center">
+            <span class="font-display font-bold text-xs sm:text-sm text-amber-300/40 tracking-wider">WARN</span>
+          </div>
+          <!-- GREEN LAMP -->
+          <div id="lampGreen" class="w-14 h-14 sm:w-16 sm:h-16 lg:w-20 lg:h-20 xl:w-24 xl:h-24 rounded-full transition-all duration-150 border-2 border-emerald-900/40 bg-emerald-950/40 opacity-35 flex items-center justify-center">
+            <span class="font-display font-bold text-xs sm:text-sm text-emerald-300/40 tracking-wider">GO</span>
+          </div>
+        </div>
+
+        <!-- Center: Giant Countdown Clock & Competition Info -->
+        <div class="flex-1 min-w-0 flex flex-col items-center justify-center text-center w-full">
+          <!-- Competition & Series Subtitle -->
+          <div id="roundSubHeader" class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 mb-1">
+            <span id="txtCompTitle" class="font-display font-bold tracking-wider text-sm sm:text-lg lg:text-xl text-slate-600 dark:text-slate-300 truncate max-w-md">
+              KEJUARAAN PANAHAN TERBUKA 2026
+            </span>
+            <span class="text-slate-400 dark:text-slate-600" aria-hidden="true">·</span>
+            <span id="txtRoundTypeBadge" class="font-display font-bold tracking-wider text-sm sm:text-lg lg:text-xl text-emerald-600 dark:text-emerald-400">
+              PRACTICE
+            </span>
+            <span class="text-slate-400 dark:text-slate-600" aria-hidden="true">·</span>
+            <span id="txtSeriesBadge" class="font-display font-bold tracking-wider text-sm sm:text-lg lg:text-xl text-slate-800 dark:text-slate-100 tabular-nums">
+              SESI 1 · P1
+            </span>
+          </div>
+
+          <!-- Phase Name Banner -->
+          <div class="flex items-center justify-center gap-2.5 mb-1">
+            <span id="txtPhaseTitle" class="font-display font-extrabold tracking-widest text-lg sm:text-2xl text-red-500">
+              SIAP
+            </span>
+            <span id="txtPhaseSubtitle" class="hidden sm:inline text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium">
+              — Menunggu Aba-Aba Wasit
+            </span>
+          </div>
+
+          <!-- Giant Digits -->
+          <div class="w-full flex items-center justify-center my-auto">
+            <div id="clockDigits" class="font-timer font-extrabold leading-none tracking-tight select-none transition-colors duration-100 text-slate-900 dark:text-white text-[clamp(5rem,20vw,15rem)]">
+              180
+            </div>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="w-full max-w-4xl mt-2 sm:mt-4">
+            <div class="h-2.5 sm:h-3.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div id="progressBar" class="h-full transition-all duration-150 ease-linear bg-red-500" style="width: 100%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side: Round Code + Active Archer/Wave Cards -->
+        <div class="w-full lg:w-64 xl:w-72 shrink-0 flex flex-row lg:flex-col items-stretch justify-center gap-3">
+          <!-- Round Code Box (P1, P2, 1, SO, MU) -->
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/75 px-4 py-3 flex flex-col items-center justify-center text-center">
+            <span id="lblRoundBoxSession" class="text-[11px] font-semibold tracking-wider text-slate-500 dark:text-slate-400 uppercase">
+              SESI 1 · ROUND
+            </span>
+            <div id="roundCodeText" class="font-display font-extrabold tracking-wider leading-none mt-1 text-5xl sm:text-6xl text-slate-900 dark:text-white animate-blink">
+              P1
+            </div>
+          </div>
+
+          <!-- Shooter / Wave Card -->
+          <div id="waveDisplayCard" class="flex-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/75 p-4 flex flex-col items-center justify-center text-center">
+            <span id="lblArcherStatus" class="text-[11px] font-semibold tracking-wider text-slate-500 dark:text-slate-400 uppercase">
+              AKAN BERMAIN
+            </span>
+            <div id="txtActiveShooter" class="font-display font-extrabold text-emerald-600 dark:text-emerald-400 tracking-wider text-5xl sm:text-6xl my-1 animate-blink">
+              AB
+            </div>
+            <div id="txtNextShooterLine" class="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              Berikutnya: <strong id="txtNextShooter" class="font-display text-base tracking-wide">CD</strong>
+            </div>
+
+            <!-- Quick AB Duluan / CD Duluan buttons (for AB-CD sequence correction) -->
+            <div id="quickAbCdBox" class="w-full mt-2 pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-center gap-2">
+              <span class="text-[11px] text-slate-500 font-semibold">Mulai:</span>
+              <button type="button" id="btnWaveAB" class="px-2.5 py-1 rounded-lg border text-xs font-bold border-emerald-500 bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 cursor-pointer">
+                AB Duluan
+              </button>
+              <button type="button" id="btnWaveCD" class="px-2.5 py-1 rounded-lg border text-xs font-bold border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer">
+                CD Duluan
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Emergency Full Screen Overlay -->
+        <div id="emergencyOverlay" class="hidden absolute inset-0 bg-red-950/95 backdrop-blur-xs flex flex-col items-center justify-center text-center p-6 z-40">
+          <svg class="w-16 h-16 sm:w-20 sm:h-20 text-red-400 animate-emergency mb-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+          <h2 class="font-display font-extrabold text-4xl sm:text-6xl tracking-wider text-white">EMERGENCY STOP</h2>
+          <p class="text-base sm:text-xl text-red-100 mt-2 max-w-2xl">
+            5x Peluit Darurat — Seluruh pemanah harap segera turunkan busur dan amankan anak panah.
+          </p>
+          <button type="button" id="btnResetEmergency" class="mt-6 px-6 py-3 rounded-xl bg-white text-red-900 font-bold text-base hover:bg-red-50 transition-colors cursor-pointer">
+            Reset Status Darurat
+          </button>
+        </div>
+
+      </div>
+
+      <!-- ALTERNATE SHOOT SPLIT-SCREEN STAGE (Individu 20d / Beregu 120d / Mix Team 80d / Shoot-Off) -->
+      <div id="altStageBox" class="hidden flex-1 min-h-0 rounded-2xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#060A12] p-3 sm:p-5 flex flex-col justify-between gap-3 relative overflow-hidden transition-colors duration-150 shadow-xl">
+        <!-- Header Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800/80 shrink-0">
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <span id="altCompTitle" class="font-display font-extrabold text-sm sm:text-base lg:text-lg tracking-wider text-slate-800 dark:text-slate-100">
+              KEJUARAAN PANAHAN TERBUKA 2026
+            </span>
+            <span class="text-slate-400 dark:text-slate-600">·</span>
+            <span id="altModeBadge" class="px-2.5 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-600 dark:text-emerald-400 font-display font-extrabold text-xs sm:text-sm tracking-wider">
+              ALTERNATE INDIVIDU (20d / PANAH)
+            </span>
+            <span id="altModeSub" class="hidden sm:inline text-xs text-slate-500 dark:text-slate-400 font-medium">
+              (Total 3 panah per pemanah · 20 detik per panah)
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="altSetBadge" class="font-display font-extrabold text-xs sm:text-sm tracking-wider px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-800 dark:text-slate-200">
+              SET 1 / 5
+            </span>
+            <span id="altPhaseBadge" class="font-display font-extrabold text-xs sm:text-sm tracking-wider px-2.5 py-1 rounded-lg border border-slate-400 bg-slate-400/20 text-slate-700 dark:text-slate-300">
+              SIAP
+            </span>
+          </div>
+        </div>
+
+        <!-- Split Screen Main Arena -->
+        <div class="flex-1 min-h-0 flex flex-col lg:flex-row items-stretch justify-between gap-3 sm:gap-4 my-auto">
+          <!-- LEFT HALF: PEMANAH / TIM A -->
+          <div id="altCardA" class="flex-1 rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-900/40 p-4 sm:p-6 flex flex-col justify-between transition-all duration-200 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+              <div class="flex flex-col">
+                <span id="altNameA" class="font-display font-extrabold text-xl sm:text-3xl tracking-wide text-slate-900 dark:text-white truncate">PEMANAH A</span>
+                <span id="altRoleA" class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">PEMANAH KIRI (A)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="altScoreA" class="font-timer font-extrabold text-2xl sm:text-4xl text-slate-900 dark:text-white">0</span>
+                <div class="flex items-center gap-1">
+                  <button type="button" id="btnScoreAMinus" class="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">-</button>
+                  <button type="button" id="btnScoreAPlus" class="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="my-2 flex items-center justify-between">
+              <span id="altStatusA" class="px-3 py-1 rounded-full font-display font-bold text-xs sm:text-sm tracking-wider uppercase inline-flex items-center gap-1.5 bg-slate-200 dark:bg-slate-800 text-slate-500">
+                <span class="w-2 h-2 rounded-full bg-current"></span>
+                <span id="altStatusTextA">MENUNGGU GILIRAN</span>
+              </span>
+              <div id="altArrowsA" class="flex items-center gap-1.5" title="Indikator Anak Panah A"></div>
+            </div>
+
+            <div class="flex-1 flex items-center justify-center my-auto py-2">
+              <div id="altDigitsA" class="font-timer font-extrabold leading-none tracking-tight select-none transition-colors duration-100 text-slate-400 dark:text-slate-600 text-[clamp(4.25rem,12vw,9.5rem)]">
+                20
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
+              <span id="altSubLeftA">Durasi: 20d</span>
+              <span id="altSubRightA" class="font-medium"></span>
+            </div>
+          </div>
+
+          <!-- CENTER: DIRECTIONAL ARROW LAMPS -->
+          <div class="w-full lg:w-48 xl:w-56 shrink-0 flex flex-row lg:flex-col items-center justify-between gap-3 p-3 rounded-2xl bg-slate-100 dark:bg-slate-900/90 border border-slate-300 dark:border-slate-800 shadow-md">
+            <!-- Arrow Lamp A (Points Left) -->
+            <button type="button" id="btnAltArrowA" class="w-full p-2.5 sm:p-3 rounded-xl border flex items-center justify-center gap-2 transition-all cursor-pointer border-emerald-500 bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 animate-blink" title="Klik untuk atur A memanah duluan">
+              <svg class="w-5 h-5 sm:w-6 sm:h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M19 12H5m0 0l7 7m-7-7l7-7"/></svg>
+              <span id="lblAltArrowA" class="font-display font-extrabold text-sm sm:text-base tracking-wider uppercase">PEMANAH A</span>
+              <span id="badge1stA" class="text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-bold">1ST</span>
+            </button>
+
+            <!-- Center Traffic Light Dots & Switch Turn -->
+            <div class="flex-1 w-full flex flex-col items-center justify-center text-center gap-2 py-1">
+              <div class="flex items-center gap-2 p-1.5 rounded-full bg-slate-950 border border-slate-800">
+                <span id="altDotRed" class="w-3.5 h-3.5 rounded-full bg-red-500 shadow-[0_0_12px_rgba(239,68,68,0.9)]"></span>
+                <span id="altDotYellow" class="w-3.5 h-3.5 rounded-full bg-amber-950 opacity-40"></span>
+                <span id="altDotGreen" class="w-3.5 h-3.5 rounded-full bg-emerald-950 opacity-40"></span>
+              </div>
+              <div id="altTurnText" class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                Giliran ke-1/6 · Panah 1/3
+              </div>
+              <button type="button" id="btnAltSwitchTurn" class="w-full px-3 py-2 rounded-xl border border-emerald-500/50 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md cursor-pointer transition-transform active:scale-95" title="Pindah giliran ke pemanah/tim berikutnya">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M7 16l-4-4m0 0l4-4m-4 4h18m-4 4l4-4m0 0l-4-4"/></svg>
+                <span>PINDAH (STOP)</span>
+              </button>
+            </div>
+
+            <!-- Arrow Lamp B (Points Right) -->
+            <button type="button" id="btnAltArrowB" class="w-full p-2.5 sm:p-3 rounded-xl border flex items-center justify-center gap-2 transition-all cursor-pointer border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300" title="Klik untuk atur B memanah duluan">
+              <span id="lblAltArrowB" class="font-display font-extrabold text-sm sm:text-base tracking-wider uppercase">PEMANAH B</span>
+              <svg class="w-5 h-5 sm:w-6 sm:h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 12h14m0 0l-7-7m7 7l-7 7"/></svg>
+              <span id="badge1stB" class="hidden text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded font-bold">1ST</span>
+            </button>
+          </div>
+
+          <!-- RIGHT HALF: PEMANAH / TIM B -->
+          <div id="altCardB" class="flex-1 rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-900/40 p-4 sm:p-6 flex flex-col justify-between transition-all duration-200 relative overflow-hidden">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+              <div class="flex flex-col">
+                <span id="altNameB" class="font-display font-extrabold text-xl sm:text-3xl tracking-wide text-slate-900 dark:text-white truncate">PEMANAH B</span>
+                <span id="altRoleB" class="text-[11px] font-bold tracking-wider text-slate-500 uppercase">PEMANAH KANAN (B)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span id="altScoreB" class="font-timer font-extrabold text-2xl sm:text-4xl text-slate-900 dark:text-white">0</span>
+                <div class="flex items-center gap-1">
+                  <button type="button" id="btnScoreBMinus" class="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">-</button>
+                  <button type="button" id="btnScoreBPlus" class="w-7 h-7 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="my-2 flex items-center justify-between">
+              <span id="altStatusB" class="px-3 py-1 rounded-full font-display font-bold text-xs sm:text-sm tracking-wider uppercase inline-flex items-center gap-1.5 bg-slate-200 dark:bg-slate-800 text-slate-500">
+                <span class="w-2 h-2 rounded-full bg-current"></span>
+                <span id="altStatusTextB">MENUNGGU GILIRAN</span>
+              </span>
+              <div id="altArrowsB" class="flex items-center gap-1.5" title="Indikator Anak Panah B"></div>
+            </div>
+
+            <div class="flex-1 flex items-center justify-center my-auto py-2">
+              <div id="altDigitsB" class="font-timer font-extrabold leading-none tracking-tight select-none transition-colors duration-100 text-slate-400 dark:text-slate-600 text-[clamp(4.25rem,12vw,9.5rem)]">
+                20
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
+              <span id="altSubLeftB">Durasi: 20d</span>
+              <span id="altSubRightB" class="font-medium"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Emergency Full-Stage Overlay inside Alt Stage -->
+        <div id="altEmergencyOverlay" class="hidden absolute inset-0 bg-red-950/95 backdrop-blur-xs flex flex-col items-center justify-center text-center p-6 z-40">
+          <svg class="w-16 h-16 sm:w-20 sm:h-20 text-red-400 animate-emergency mb-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+          <h2 class="font-display font-extrabold text-4xl sm:text-6xl tracking-wider text-white">EMERGENCY STOP</h2>
+          <p class="text-base sm:text-xl text-red-100 mt-2 max-w-2xl">
+            5x Peluit Darurat — Seluruh pemanah harap segera turunkan busur dan amankan anak panah.
+          </p>
+          <button type="button" id="btnAltResetEmergency" class="mt-6 px-6 py-3 rounded-xl bg-white text-red-900 font-bold text-base hover:bg-red-50 transition-colors cursor-pointer">
+            Reset Status Darurat
+          </button>
+        </div>
+      </div>
+
+      <!-- Running Text Marquee Banner (Active when Timer is Idle / Finished / Paused) -->
+      <div id="marqueeBanner" class="rounded-xl border border-slate-300 dark:border-slate-800 bg-slate-100 dark:bg-slate-900/95 px-4 py-2 overflow-hidden flex items-center gap-4 shrink-0">
+        <div class="flex items-center gap-2 shrink-0 pr-3 border-r border-slate-300 dark:border-slate-700">
+          <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+          <span class="font-display font-bold text-sm tracking-wider text-slate-800 dark:text-slate-100 whitespace-nowrap">
+            INFO LOMBA
+          </span>
+        </div>
+        <div class="flex-1 overflow-hidden relative">
+          <div id="marqueeTextWrapper" class="animate-marquee text-sm sm:text-base font-medium text-slate-700 dark:text-slate-200">
+            <span class="pr-16" id="marqueeSpan1">SELAMAT DATANG DI KEJUARAAN PANAHAN TERBUKA 2026 • STANDAR WAKTU WORLD ARCHERY</span>
+            <span class="pr-16" id="marqueeSpan2">SELAMAT DATANG DI KEJUARAAN PANAHAN TERBUKA 2026 • STANDAR WAKTU WORLD ARCHERY</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Judge Control Dock (Bottom Toolbar) -->
+    <footer id="controlDock" class="px-3 sm:px-6 pb-3 shrink-0">
+      <div class="rounded-2xl border border-slate-300 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 p-2 sm:p-3 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+        
+        <!-- Left: Primary Playback Actions -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <!-- MULAI / JEDA (Space Bar) -->
+          <button type="button" id="btnPlayPause" class="min-h-[44px] px-4 py-2 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition-colors cursor-pointer">
+            <svg id="iconPlay" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            <span id="lblPlayPause">Mulai</span>
+          </button>
+
+          <!-- STOP (Ke 0 + Buzzer / Pindah Giliran Alternate) -->
+          <button type="button" id="btnStopBuzzer" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm flex items-center gap-1.5 transition-colors cursor-pointer" title="Hentikan timer ke 0 dengan bunyi buzzer">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+            <span id="lblStopBuzzer">STOP</span>
+          </button>
+
+          <!-- Dedicated Stop Set button for Alternate when running -->
+          <button type="button" id="btnStopSetAlt" class="hidden min-h-[44px] px-2.5 py-2 rounded-xl bg-rose-700/80 hover:bg-rose-600 text-white font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer" title="Hentikan set saat ini secara total">
+            <span>Stop Set</span>
+          </button>
+
+          <!-- NEXT WAVE / ROUND -->
+          <button type="button" id="btnNextStep" class="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-100 font-semibold text-sm flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="13 19 22 12 13 5 13 19"></polygon><polygon points="2 19 11 12 2 5 2 19"></polygon></svg>
+            <span>Next</span>
+          </button>
+
+          <!-- RESET TIMER -->
+          <button type="button" id="btnResetTimer" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-semibold text-sm flex items-center gap-1.5 cursor-pointer" title="Reset waktu ke durasi awal">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+            <span>Reset</span>
+          </button>
+
+          <!-- MANUAL BUZZER BUTTON -->
+          <button type="button" id="btnManualBuzzer" class="min-h-[44px] px-3.5 py-2 rounded-xl border border-indigo-400/50 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-bold text-sm flex items-center gap-1.5 cursor-pointer" title="Bunyikan buzzer manual">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path></svg>
+            <span>BUZZER</span>
+          </button>
+        </div>
+
+        <!-- Center: Round Selector & Stepper -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Session Stepper -->
+          <div id="sessionStepperBox" class="flex items-center gap-0.5 bg-slate-100 dark:bg-slate-950/70 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+            <button type="button" id="btnPrevSession" class="min-h-[34px] w-7 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">‹</button>
+            <span id="txtSessionBadge" class="px-1.5 font-timer font-bold text-xs text-slate-700 dark:text-slate-200 whitespace-nowrap">S1/2</span>
+            <button type="button" id="btnNextSession" class="min-h-[34px] w-7 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">›</button>
+          </div>
+
+          <!-- Direct Round Mode Dropdown -->
+          <select id="selectRoundType" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950/80 text-slate-900 dark:text-slate-100 font-bold text-xs sm:text-sm cursor-pointer">
+            <option value="practice">Practice</option>
+            <option value="qualification">Qualification</option>
+            <option value="elimination">Elimination</option>
+            <option value="final">Final</option>
+            <option value="shootoff">Shoot Off (SO)</option>
+            <option value="makeup">Make Up Arrows</option>
+          </select>
+
+          <!-- Alternate Shoot Mode Selector -->
+          <select id="selectAlternateMode" class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950/80 text-slate-900 dark:text-slate-100 font-bold text-xs sm:text-sm cursor-pointer" title="Pilih Mode Alternate Shoot">
+            <option value="none">Normal (WA)</option>
+            <option value="individual">Alternate: Individu (20d)</option>
+            <option value="team">Alternate: Beregu (120d Pool)</option>
+            <option value="mix_team">Alternate: Mix Team (80d Pool)</option>
+          </select>
+
+          <!-- Quick First Shooter controls for Alternate -->
+          <div id="altFirstControls" class="hidden flex items-center gap-1 bg-slate-100 dark:bg-slate-950/70 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+            <button type="button" id="btnAltFirstA" class="px-2 py-1 rounded-lg text-xs font-bold border border-emerald-500 bg-emerald-500/20 text-emerald-500 cursor-pointer">◀ A Duluan</button>
+            <button type="button" id="btnAltFirstB" class="px-2 py-1 rounded-lg text-xs font-bold text-slate-500 cursor-pointer">B Duluan ▶</button>
+          </div>
+
+          <!-- Round Stepper (- / + / Reset Round to 0) -->
+          <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-950/70 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+            <button type="button" id="btnPrevRound" class="min-h-[36px] w-8 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer font-bold">-</button>
+            <span id="txtDockRoundCode" class="px-2 font-timer font-bold text-sm text-slate-900 dark:text-slate-100 whitespace-nowrap">Round: P1</span>
+            <button type="button" id="btnNextRound" class="min-h-[36px] w-8 flex items-center justify-center rounded-lg hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer font-bold">+</button>
+            <button type="button" id="btnResetRoundZero" class="min-h-[36px] px-2.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer" title="Reset Round ke 0">
+              Reset Round
+            </button>
+          </div>
+
+          <button type="button" id="btnExitMakeUp" class="hidden min-h-[44px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer">
+            Kembali ke Sesi
+          </button>
+        </div>
+
+        <!-- Right: Volume, Special Buttons & Emergency -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+          <!-- Volume Slider -->
+          <div class="flex items-center gap-1 px-2 py-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50">
+            <button type="button" id="btnToggleMute" class="min-h-[32px] w-7 flex items-center justify-center rounded-lg hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">
+              <svg id="iconVol" class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 010 14.14M15.54 8.46a5 5 0 010 7.07"></path></svg>
+            </button>
+            <input type="range" id="volSlider" min="0" max="100" value="100" class="w-14 sm:w-16 accent-emerald-500 cursor-pointer" />
+            <span id="volText" class="font-timer text-xs font-semibold text-slate-600 dark:text-slate-300 w-8 text-right">100%</span>
+          </div>
+
+          <!-- MAKE UP ARROWS -->
+          <button type="button" id="btnOpenMakeUp" class="min-h-[44px] px-3 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-sky-500/40 cursor-pointer">
+            <span>MAKE UP</span>
+          </button>
+
+          <!-- SHOOT OFF -->
+          <button type="button" id="btnOpenShootOff" class="min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/40 cursor-pointer">
+            <span>SHOOT OFF</span>
+          </button>
+
+          <!-- EMERGENCY -->
+          <button type="button" id="btnEmergency" class="min-h-[44px] px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1.5 bg-red-600 hover:bg-red-500 text-white cursor-pointer">
+            <span>EMERGENCY</span>
+          </button>
+        </div>
+
+      </div>
+    </footer>
+
+    <!-- MODAL 1: World Archery Settings Modal -->
+    <div id="modalSettings" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+      <div class="w-full max-w-4xl max-h-[90vh] rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col overflow-hidden shadow-2xl">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
+          <div>
+            <h2 class="font-display font-bold text-2xl tracking-wide">Pengaturan Pertandingan World Archery</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Konfigurasi sesi, round, durasi tembak, urutan sequence, dan audio</p>
+          </div>
+          <button type="button" class="btnCloseModal min-h-[40px] min-w-[40px] rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer font-bold">✕</button>
+        </div>
+
+        <div class="flex items-center gap-1 px-5 pt-3 border-b border-slate-200 dark:border-slate-800 overflow-x-auto shrink-0">
+          <button type="button" data-tab="tabAturan" class="tabBtn px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-emerald-500 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5 cursor-pointer">Aturan & Preset WA</button>
+          <button type="button" data-tab="tabUrutan" class="tabBtn px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer">Sesi, Round & Urutan</button>
+          <button type="button" data-tab="tabInfo" class="tabBtn px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer">Running Text & Lomba</button>
+          <button type="button" data-tab="tabAudio" class="tabBtn px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer">Suara & Volume</button>
+          <button type="button" data-tab="tabShortcut" class="tabBtn px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer">Shortcut Keyboard</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-5 space-y-6">
+          <!-- TAB 1: Preset & Aturan -->
+          <div id="tabAturan" class="tabContent space-y-5">
+            <div>
+              <h3 class="text-sm font-bold text-slate-800 dark:text-slate-200 mb-3">Preset Standar World Archery</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5" id="presetContainer">
+                <!-- Preset cards rendered via JS -->
+              </div>
+            </div>
+            <div class="pt-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-semibold mb-1">Persiapan (Detik)</label>
+                <input type="number" id="inpPrepDur" min="0" max="60" value="10" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-timer font-bold" />
+                <span class="text-xs text-slate-500 mt-1 block">Standar WA: 10 detik (2x peluit)</span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Waktu Tembak (Detik)</label>
+                <input type="number" id="inpShootDur" min="5" max="600" value="180" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-timer font-bold" />
+                <span class="text-xs text-slate-500 mt-1 block">Contoh: 180d, 240d, 90d, 120d</span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold mb-1">Lampu Kuning / Warning (Detik)</label>
+                <input type="number" id="inpWarnDur" min="0" max="120" value="30" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-timer font-bold" />
+                <span class="text-xs text-slate-500 mt-1 block">Standar WA: 30 detik terakhir</span>
+              </div>
+            </div>
+            <div class="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <div class="text-sm font-bold">Format Angka Display</div>
+                <div class="text-xs text-slate-500">Standar resmi WA menggunakan total detik (180, 179... 0)</div>
+              </div>
+              <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                <button type="button" id="btnFmtSec" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white cursor-pointer">Detik (180)</button>
+                <button type="button" id="btnFmtMmss" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer">MM:SS (03:00)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: Sesi, Round & Urutan -->
+          <div id="tabUrutan" class="tabContent hidden space-y-5">
+            <div class="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 space-y-4">
+              <h3 class="text-sm font-bold">Struktur Sesi & Jumlah Round (Practice & Kualifikasi)</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Jumlah Sesi</label>
+                  <input type="number" id="inpTotalSessions" min="1" max="10" value="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-timer font-bold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Practice (Round)</label>
+                  <input type="number" id="inpPracticeRounds" min="0" max="12" value="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-timer font-bold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Kualifikasi (Round)</label>
+                  <input type="number" id="inpQualRounds" min="1" max="36" value="6" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-timer font-bold" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold mb-1">Sesi Aktif</label>
+                  <input type="number" id="inpCurrentSession" min="1" max="10" value="1" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-timer font-bold" />
+                </div>
+              </div>
+              <div class="pt-2 border-t border-emerald-500/20 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-bold">Sesi Berikutnya Ada Practice Berapa Kali?</div>
+                  <div class="text-xs text-slate-500">Pilih 0, 1, 2, 3, atau ketik custom untuk sesi 2 dst.</div>
+                </div>
+                <div class="flex items-center gap-1.5" id="nextSessionPracticeBtns">
+                  <button type="button" data-val="0" class="btnNsp w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs">0</button>
+                  <button type="button" data-val="1" class="btnNsp w-8 h-8 rounded-lg border border-emerald-500 bg-emerald-600 text-white font-bold text-xs">1</button>
+                  <button type="button" data-val="2" class="btnNsp w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs">2</button>
+                  <button type="button" data-val="3" class="btnNsp w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs">3</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Urutan Sequence -->
+            <div>
+              <label class="block text-xs font-semibold mb-2">Urutan Tembak (Shooting Sequence)</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button type="button" data-seq="single" class="btnSeq p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-left cursor-pointer">
+                  <div class="font-bold text-sm">Tunggal (Single)</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Semua menembak bersamaan</div>
+                </button>
+                <button type="button" data-seq="AB" class="btnSeq p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-left cursor-pointer">
+                  <div class="font-bold text-sm">Sequence AB</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Menembak bersamaan langsung</div>
+                </button>
+                <button type="button" data-seq="ABC" class="btnSeq p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-left cursor-pointer">
+                  <div class="font-bold text-sm">Sequence ABC</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Menembak bersamaan langsung</div>
+                </button>
+                <button type="button" data-seq="AB-CD" class="btnSeq p-3 rounded-xl border border-emerald-500 bg-emerald-500/10 text-left cursor-pointer">
+                  <div class="font-bold text-sm">Sequence AB-CD</div>
+                  <div class="text-xs text-slate-500 mt-0.5">Bergelombang AB lalu CD (Rotasi kualifikasi)</div>
+                </button>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-4 text-xs sm:text-sm">
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="chkRotate" checked class="w-4 h-4 accent-emerald-500" />
+                  <span>Rotasi AB-CD di Kualifikasi (Ganjil AB→CD, Genap CD→AB · Practice selalu AB duluan)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" id="chkAutoAdvance" checked class="w-4 h-4 accent-emerald-500" />
+                  <span>Otomatis lanjut ke Round berikutnya saat round selesai</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Mode Alternate Shoot & Nama Atlet/Tim -->
+            <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+              <label class="block text-xs font-semibold">Mode Alternate Shoot (A vs B Bergantian)</label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="altModeBtns">
+                <button type="button" data-alt="none" class="btnAltMode p-2.5 rounded-xl border border-emerald-500 bg-emerald-500/10 text-xs font-bold text-center cursor-pointer">Nonaktif</button>
+                <button type="button" data-alt="individual" class="btnAltMode p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-center cursor-pointer">Individu (20d)</button>
+                <button type="button" data-alt="team" class="btnAltMode p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-center cursor-pointer">Beregu (120d)</button>
+                <button type="button" data-alt="mix_team" class="btnAltMode p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-center cursor-pointer">Mix Team (80d)</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs text-slate-500 mb-1">Nama Pemanah / Tim A (Kiri)</label>
+                  <input type="text" id="inpTeamAName" value="PEMANAH A" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold" />
+                </div>
+                <div>
+                  <label class="block text-xs text-slate-500 mb-1">Nama Pemanah / Tim B (Kanan)</label>
+                  <input type="text" id="inpTeamBName" value="PEMANAH B" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: Running Text & Info Lomba -->
+          <div id="tabInfo" class="tabContent hidden space-y-4">
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Judul Kompetisi / Event</label>
+              <input type="text" id="inpCompTitle" value="KEJUARAAN PANAHAN TERBUKA 2026" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Teks Berjalan (Running Text saat Timer Tidak Aktif)</label>
+              <textarea id="inpRunningText" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm">SELAMAT DATANG DI KEJUARAAN PANAHAN TERBUKA 2026 • STANDAR WAKTU WORLD ARCHERY • MOHON TENANG SAAT LAMPU HIJAU MENYALA</textarea>
+            </div>
+          </div>
+
+          <!-- TAB 4: Suara & Volume -->
+          <div id="tabAudio" class="tabContent hidden space-y-5">
+            <div>
+              <label class="block text-xs font-semibold mb-2">Pilih Jenis Suara Peluit / Buzzer</label>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="soundProfilesBox">
+                <!-- Sound profile cards rendered via JS -->
+              </div>
+            </div>
+            <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
+              <div class="text-sm font-bold mb-2">Uji Coba Pola Peluit World Archery</div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button type="button" class="btnTestWhistle p-3 rounded-xl border border-slate-300 dark:border-slate-700 text-left hover:bg-slate-100 dark:hover:bg-slate-800" data-cnt="2">
+                  <div class="font-bold text-sm">2x Peluit</div>
+                  <div class="text-xs text-slate-500">Persiapan (Ke Garis)</div>
+                </button>
+                <button type="button" class="btnTestWhistle p-3 rounded-xl border border-slate-300 dark:border-slate-700 text-left hover:bg-slate-100 dark:hover:bg-slate-800" data-cnt="1">
+                  <div class="font-bold text-sm">1x Peluit</div>
+                  <div class="text-xs text-slate-500">Mulai Menembak</div>
+                </button>
+                <button type="button" class="btnTestWhistle p-3 rounded-xl border border-slate-300 dark:border-slate-700 text-left hover:bg-slate-100 dark:hover:bg-slate-800" data-cnt="3">
+                  <div class="font-bold text-sm">3x Peluit</div>
+                  <div class="text-xs text-slate-500">Selesai / STOP</div>
+                </button>
+                <button type="button" class="btnTestWhistle p-3 rounded-xl border border-slate-300 dark:border-slate-700 text-left hover:bg-slate-100 dark:hover:bg-slate-800" data-cnt="5">
+                  <div class="font-bold text-sm">5x Peluit</div>
+                  <div class="text-xs text-slate-500">Emergency Stop</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 5: Keyboard Shortcuts -->
+          <div id="tabShortcut" class="tabContent hidden space-y-4">
+            <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs">
+              <strong>Daftar Shortcut PC:</strong>
+              <div class="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono">
+                <div><span class="text-emerald-500 font-bold">SPACE</span>: Mulai / Jeda</div>
+                <div><span class="text-emerald-500 font-bold">X</span>: STOP (ke 0)</div>
+                <div><span class="text-emerald-500 font-bold">N</span>: Next Step</div>
+                <div><span class="text-emerald-500 font-bold">R</span>: Reset Waktu</div>
+                <div><span class="text-emerald-500 font-bold">O</span>: Reset Round (0)</div>
+                <div><span class="text-emerald-500 font-bold">B</span>: Buzzer Manual</div>
+                <div><span class="text-emerald-500 font-bold">S</span>: Shoot Off</div>
+                <div><span class="text-emerald-500 font-bold">M</span>: Make Up Arrows</div>
+                <div><span class="text-emerald-500 font-bold">E</span>: Emergency</div>
+                <div><span class="text-emerald-500 font-bold">F</span>: Fullscreen</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex justify-end shrink-0">
+          <button type="button" class="btnCloseModal px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm cursor-pointer">
+            Selesai & Terapkan
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 2: Shoot Off Modal -->
+    <div id="modalShootOff" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="w-full max-w-xl rounded-2xl border border-amber-500/50 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 overflow-hidden shadow-2xl">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+          <h2 class="font-display font-bold text-2xl tracking-wide text-amber-500">Mode Shoot-Off (SO)</h2>
+          <button type="button" class="btnCloseShootOff min-h-[38px] min-w-[38px] rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer font-bold">✕</button>
+        </div>
+        <div class="p-5 space-y-4">
+          <p class="text-sm text-slate-600 dark:text-slate-300">Pilih format Shoot-Off untuk penentuan pemenang saat seri:</p>
+          <!-- Individual SO -->
+          <div class="p-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/50 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-bold text-base">Shoot-Off Individu</div>
+                <div class="text-xs text-slate-500">Alternate 1 anak panah (Pemanah A vs B)</div>
+              </div>
+              <button type="button" id="btnActivateSoInd" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer">
+                Aktifkan Individu
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">Persiapan (d)</label>
+                <input type="number" id="inpSoIndPrep" value="10" min="0" max="60" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-timer font-bold text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">Tembak (d)</label>
+                <input type="number" id="inpSoIndShoot" value="20" min="5" max="180" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-timer font-bold text-sm" />
+              </div>
+            </div>
+          </div>
+          <!-- Team SO -->
+          <div class="p-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/50 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <div class="font-bold text-base">Shoot-Off Beregu / Tim</div>
+                <div class="text-xs text-slate-500">Tim A vs Tim B (60 detik tim)</div>
+              </div>
+              <button type="button" id="btnActivateSoTeam" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm cursor-pointer">
+                Aktifkan Beregu
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">Persiapan (d)</label>
+                <input type="number" id="inpSoTeamPrep" value="10" min="0" max="60" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-timer font-bold text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">Tembak (d)</label>
+                <input type="number" id="inpSoTeamShoot" value="60" min="5" max="240" class="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-timer font-bold text-sm" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL 3: Make Up Arrows Modal -->
+    <div id="modalMakeUp" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="w-full max-w-lg rounded-2xl border border-sky-500/50 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 overflow-hidden shadow-2xl">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+          <h2 class="font-display font-bold text-2xl tracking-wide text-sky-500">Make Up Arrows</h2>
+          <button type="button" class="btnCloseMakeUp min-h-[38px] min-w-[38px] rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer font-bold">✕</button>
+        </div>
+        <div class="p-5 space-y-4">
+          <p class="text-xs text-slate-500">Sesuaikan waktu tembak untuk sisa anak panah atlet yang mengalami masalah alat / medis:</p>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Jumlah Sisa Anak Panah</label>
+            <div class="grid grid-cols-6 gap-2" id="muArrowBtns">
+              <button type="button" class="btnMuArrow py-2 rounded-xl border border-sky-500 bg-sky-500 text-white font-timer font-bold text-base" data-val="1">1</button>
+              <button type="button" class="btnMuArrow py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-timer font-bold text-base" data-val="2">2</button>
+              <button type="button" class="btnMuArrow py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-timer font-bold text-base" data-val="3">3</button>
+              <button type="button" class="btnMuArrow py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-timer font-bold text-base" data-val="4">4</button>
+              <button type="button" class="btnMuArrow py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-timer font-bold text-base" data-val="5">5</button>
+              <button type="button" class="btnMuArrow py-2 rounded-xl border border-slate-300 dark:border-slate-700 font-timer font-bold text-base" data-val="6">6</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1">Detik / Panah</label>
+              <input type="number" id="inpMuSecPerArr" value="40" min="5" max="120" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-timer font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Total (Detik)</label>
+              <input type="number" id="inpMuTotalSec" value="40" min="5" max="600" class="w-full px-3 py-2 rounded-xl border border-sky-400 bg-sky-500/5 font-timer font-bold text-sky-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1">Persiapan (d)</label>
+              <input type="number" id="inpMuPrepSec" value="10" min="0" max="30" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-timer font-bold" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Keterangan Atlet / Target</label>
+            <input type="text" id="inpMuLabel" value="MAKE UP (1 PANAH)" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold" />
+          </div>
+        </div>
+        <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+          <button type="button" class="btnCloseMakeUp px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold cursor-pointer">Batal</button>
+          <button type="button" id="btnApplyMakeUp" class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm cursor-pointer">Terapkan Make Up</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- APPLICATION SCRIPT (Full Self-Contained Web Audio & Timer Engine) -->
+  <script>
+    // --- Web Audio Engine (Whistle, Horn, Buzzer, Bell) ---
+    class AudioEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.compressor = null;
+      }
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          this.ctx = new AudioCtx();
+          this.compressor = this.ctx.createDynamicsCompressor();
+          this.compressor.threshold.setValueAtTime(-12, this.ctx.currentTime);
+          this.compressor.ratio.setValueAtTime(8, this.ctx.currentTime);
+          this.compressor.connect(this.ctx.destination);
+
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.connect(this.compressor);
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+        return this.ctx;
+      }
+      playBlast(startTime, duration, profile) {
+        const ctx = this.ctx;
+        const env = ctx.createGain();
+        env.connect(this.masterGain);
+
+        if (profile === 'whistle') {
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+
+          osc1.type = 'sine'; osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(2820, startTime);
+          osc2.frequency.setValueAtTime(2990, startTime);
+
+          lfo.frequency.setValueAtTime(42, startTime);
+          lfoGain.gain.setValueAtTime(115, startTime);
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc1.frequency);
+          lfoGain.connect(osc2.frequency);
+
+          osc1.connect(env); osc2.connect(env);
+          env.gain.setValueAtTime(0.001, startTime);
+          env.gain.exponentialRampToValueAtTime(1.15, startTime + 0.025);
+          env.gain.setValueAtTime(1.1, startTime + Math.max(0.03, duration - 0.04));
+          env.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+          osc1.start(startTime); osc2.start(startTime); lfo.start(startTime);
+          osc1.stop(startTime + duration + 0.02); osc2.stop(startTime + duration + 0.02); lfo.stop(startTime + duration + 0.02);
+        } else if (profile === 'horn') {
+          [330, 440, 660].forEach(f => {
+            const osc = ctx.createOscillator();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(f, startTime);
+            osc.connect(env);
+            osc.start(startTime);
+            osc.stop(startTime + duration + 0.02);
+          });
+          env.gain.setValueAtTime(0.001, startTime);
+          env.gain.exponentialRampToValueAtTime(0.7, startTime + 0.02);
+          env.gain.setValueAtTime(0.65, startTime + duration - 0.04);
+          env.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+        } else if (profile === 'buzzer') {
+          const osc = ctx.createOscillator();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(980, startTime);
+          osc.connect(env);
+          env.gain.setValueAtTime(0.001, startTime);
+          env.gain.exponentialRampToValueAtTime(0.8, startTime + 0.015);
+          env.gain.setValueAtTime(0.75, startTime + duration - 0.02);
+          env.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+          osc.start(startTime); osc.stop(startTime + duration + 0.02);
+        } else { // bell
+          [880, 1320, 1760].forEach(f => {
+            const osc = ctx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f, startTime);
+            osc.connect(env);
+            osc.start(startTime);
+            osc.stop(startTime + Math.max(duration, 0.8));
+          });
+          env.gain.setValueAtTime(0.001, startTime);
+          env.gain.exponentialRampToValueAtTime(1.0, startTime + 0.01);
+          env.gain.exponentialRampToValueAtTime(0.001, startTime + Math.max(duration, 0.8));
+        }
+      }
+      playPattern(count, profile, vol, muted) {
+        if (muted || vol <= 0) return;
+        const ctx = this.ensureContext();
+        if (!ctx) return;
+        const gainVal = Math.pow(Math.max(0, Math.min(100, vol)) / 100, 1.4) * 1.4;
+        this.masterGain.gain.setValueAtTime(gainVal, ctx.currentTime);
+        const t0 = ctx.currentTime + 0.02;
+
+        if (count === 1) {
+          this.playBlast(t0, 0.55, profile);
+        } else if (count === 2) {
+          this.playBlast(t0, 0.38, profile);
+          this.playBlast(t0 + 0.55, 0.42, profile);
+        } else if (count === 3) {
+          this.playBlast(t0, 0.32, profile);
+          this.playBlast(t0 + 0.48, 0.32, profile);
+          this.playBlast(t0 + 0.96, 0.52, profile);
+        } else if (count === 5) {
+          for (let i = 0; i < 5; i++) {
+            this.playBlast(t0 + i * 0.32, 0.22, profile);
+          }
+        }
+      }
+    }
+
+    const audio = new AudioEngine();
+
+    // --- State & Settings ---
+    const PRESETS = [
+      { id: 'wa-qual-180', name: 'WA Kualifikasi (6 Panah · 180d)', category: 'Kualifikasi Outdoor', prepDuration: 10, shootDuration: 180, warningThreshold: 30, sequenceMode: 'AB-CD', alternateMode: 'none', totalEnds: 6 },
+      { id: 'wa-qual-240', name: 'WA Kualifikasi (6 Panah · 240d)', category: 'Kualifikasi / Nasional', prepDuration: 10, shootDuration: 240, warningThreshold: 30, sequenceMode: 'AB-CD', alternateMode: 'none', totalEnds: 6 },
+      { id: 'wa-qual-90', name: 'WA 3 Panah / Indoor (90d)', category: 'Indoor / Eliminasi', prepDuration: 10, shootDuration: 90, warningThreshold: 30, sequenceMode: 'AB-CD', alternateMode: 'none', totalEnds: 10 },
+      { id: 'wa-qual-120', name: 'WA 3 Panah / Klasik (120d)', category: 'Kualifikasi', prepDuration: 10, shootDuration: 120, warningThreshold: 30, sequenceMode: 'AB-CD', alternateMode: 'none', totalEnds: 10 },
+      { id: 'wa-elim-alt', name: 'WA Eliminasi Alternate (20d/Panah)', category: 'Alternate Shoot Individu', prepDuration: 10, shootDuration: 20, warningThreshold: 5, sequenceMode: 'single', alternateMode: 'individual', totalEnds: 5 },
+      { id: 'wa-team-alt', name: 'WA Beregu Alternate (120d Pool)', category: 'Alternate Shoot Beregu', prepDuration: 10, shootDuration: 120, warningThreshold: 30, sequenceMode: 'single', alternateMode: 'team', totalEnds: 4 },
+      { id: 'wa-mix-alt', name: 'WA Mix Team Alternate (80d Pool)', category: 'Alternate Shoot Mix Team', prepDuration: 10, shootDuration: 80, warningThreshold: 20, sequenceMode: 'single', alternateMode: 'mix_team', totalEnds: 4 },
+      { id: 'wa-practice', name: 'Sesi Practice (180d)', category: 'Practice', prepDuration: 10, shootDuration: 180, warningThreshold: 30, sequenceMode: 'AB-CD', alternateMode: 'none', totalEnds: 2 }
+    ];
+
+    const state = {
+      settings: {
+        presetId: 'wa-qual-180',
+        competitionTitle: 'KEJUARAAN PANAHAN TERBUKA 2026',
+        runningText: 'SELAMAT DATANG DI KEJUARAAN PANAHAN TERBUKA 2026 • STANDAR WAKTU WORLD ARCHERY • MOHON TENANG SAAT LAMPU HIJAU MENYALA',
+        roundType: 'practice', // 'practice', 'qualification', 'elimination', 'final', 'shootoff', 'makeup'
+        currentSession: 1,
+        totalSessions: 2,
+        practiceRounds: 2,
+        qualificationRounds: 6,
+        nextSessionPracticeRounds: 1,
+        currentEnd: 1,
+        totalEnds: 2,
+        sequenceMode: 'AB-CD', // 'single', 'AB', 'ABC', 'AB-CD'
+        alternateMode: 'none', // 'none' | 'individual' | 'team' | 'mix_team'
+        alternateFirstShooter: 'A', // 'A' | 'B'
+        teamAName: 'PEMANAH A',
+        teamBName: 'PEMANAH B',
+        scoreA: 0,
+        scoreB: 0,
+        prepDuration: 10,
+        shootDuration: 180,
+        warningThreshold: 30,
+        shootOffIndPrepDuration: 10,
+        shootOffIndShootDuration: 20,
+        shootOffTeamPrepDuration: 10,
+        shootOffTeamShootDuration: 60,
+        makeUpArrowsCount: 1,
+        makeUpSecPerArrow: 40,
+        makeUpLabel: 'MAKE UP (1 PANAH)',
+        abCdRotate: true,
+        autoAdvanceEnd: true,
+        buzzerProfile: 'whistle',
+        volume: 100,
+        muted: false,
+        timeFormat: 'seconds' // 'seconds' | 'mmss'
+      },
+      savedBeforeSpecial: null,
+      makeUpAutoReturnTimer: null,
+      timer: {
+        phase: 'idle', // 'idle', 'prepare', 'shoot', 'warning', 'paused', 'finished', 'emergency'
+        previousPhaseBeforePause: null,
+        remainingMs: 180000,
+        totalPhaseMs: 180000,
+        waveIndex: 0,
+        alternateTurnIndex: 0,
+        alternateTotalTurns: 6,
+        alternateActiveSide: 'A',
+        alternateRemainingMsA: 20000,
+        alternateRemainingMsB: 20000,
+        alternateArrowsShotA: 0,
+        alternateArrowsShotB: 0,
+        shootOffActive: false,
+        shootOffType: 'individual',
+        updatedAt: Date.now()
+      },
+      phaseStartedAt: 0,
+      phaseInitialMs: 180000
+    };
+
+    // Load saved settings if any
+    try {
+      const saved = localStorage.getItem('archeryclock_gas_settings');
+      if (saved) Object.assign(state.settings, JSON.parse(saved));
+    } catch(e) {}
+
+    function persistSettings() {
+      try {
+        localStorage.setItem('archeryclock_gas_settings', JSON.stringify(state.settings));
+      } catch(e) {}
+    }
+
+    // --- Wave Calculation ---
+    function getWaves() {
+      const s = state.settings;
+      if (s.roundType === 'makeup') return [s.makeUpLabel || 'MAKE UP'];
+      if (s.roundType === 'shootoff') return ['SO'];
+      if (s.sequenceMode === 'single' || s.sequenceMode === 'AB' || s.sequenceMode === 'ABC') {
+        return ['ALL'];
+      }
+      if (s.sequenceMode === 'AB-CD') {
+        if (s.roundType === 'practice') return ['AB', 'CD'];
+        const isEven = s.currentEnd > 0 && s.currentEnd % 2 === 0;
+        if (s.abCdRotate && isEven) return ['CD', 'AB'];
+        return ['AB', 'CD'];
+      }
+      return ['ALL'];
+    }
+
+    function getRoundCode() {
+      const s = state.settings;
+      if (s.roundType === 'shootoff') return 'SO';
+      if (s.roundType === 'makeup') return 'MU';
+      if (s.roundType === 'practice') return 'P' + s.currentEnd;
+      if (s.roundType === 'qualification') return '' + s.currentEnd;
+      if (s.roundType === 'elimination') return 'E' + s.currentEnd;
+      return 'F' + s.currentEnd;
+    }
+
+    function advanceRound() {
+      const s = state.settings;
+      if (s.currentEnd === 0) { s.currentEnd = 1; return; }
+      if (s.roundType === 'practice') {
+        const limit = s.currentSession <= 1 ? s.practiceRounds : s.nextSessionPracticeRounds;
+        if (limit > 0 && s.currentEnd < limit) {
+          s.currentEnd++;
+        } else {
+          // Transition to qualification
+          s.roundType = 'qualification';
+          s.currentEnd = 1;
+          s.totalEnds = s.qualificationRounds;
+        }
+        return;
+      }
+      if (s.roundType === 'qualification') {
+        if (s.qualificationRounds === 0 || s.currentEnd < s.qualificationRounds) {
+          s.currentEnd++;
+        } else if (s.currentSession < s.totalSessions) {
+          s.currentSession++;
+          if (s.nextSessionPracticeRounds > 0) {
+            s.roundType = 'practice';
+            s.currentEnd = 1;
+            s.totalEnds = s.nextSessionPracticeRounds;
+          } else {
+            s.roundType = 'qualification';
+            s.currentEnd = 1;
+            s.totalEnds = s.qualificationRounds;
+          }
+        } else {
+          s.currentEnd++;
+        }
+        return;
+      }
+      s.currentEnd++;
+    }
+
+    function isAlternateMode() {
+      const s = state.settings;
+      return (s.alternateMode !== 'none' || state.timer.shootOffActive || s.roundType === 'shootoff') && s.roundType !== 'makeup';
+    }
+
+    function getAlternatePoolMs() {
+      const s = state.settings;
+      if (state.timer.shootOffActive || s.roundType === 'shootoff') {
+        return Math.max(5, s.shootDuration) * 1000;
+      }
+      if (s.alternateMode === 'team') return 120 * 1000;
+      if (s.alternateMode === 'mix_team') return 80 * 1000;
+      return 20 * 1000;
+    }
+
+    function getAlternateTotalTurns() {
+      const s = state.settings;
+      if (state.timer.shootOffActive || s.roundType === 'shootoff') return 2;
+      if (s.alternateMode === 'team' || s.alternateMode === 'mix_team') return 4;
+      return 6;
+    }
+
+    function resetToIdle() {
+      const s = state.settings;
+      const t = state.timer;
+      const isAlt = isAlternateMode();
+      const poolMs = getAlternatePoolMs();
+      t.phase = 'idle';
+      t.previousPhaseBeforePause = null;
+      t.waveIndex = 0;
+      t.alternateTurnIndex = 0;
+      t.alternateTotalTurns = isAlt ? getAlternateTotalTurns() : 1;
+      t.alternateActiveSide = s.alternateFirstShooter || 'A';
+      t.alternateRemainingMsA = poolMs;
+      t.alternateRemainingMsB = poolMs;
+      t.alternateArrowsShotA = 0;
+      t.alternateArrowsShotB = 0;
+      t.remainingMs = isAlt ? poolMs : s.shootDuration * 1000;
+      t.totalPhaseMs = t.remainingMs;
+      state.phaseStartedAt = 0;
+      render();
+    }
+
+    function enterPrepare(waveIdx) {
+      const s = state.settings;
+      const t = state.timer;
+      const now = Date.now();
+      const isAlt = isAlternateMode();
+      t.waveIndex = waveIdx;
+      if (isAlt) {
+        const poolMs = getAlternatePoolMs();
+        t.alternateTurnIndex = 0;
+        t.alternateTotalTurns = getAlternateTotalTurns();
+        t.alternateActiveSide = s.alternateFirstShooter || 'A';
+        t.alternateRemainingMsA = poolMs;
+        t.alternateRemainingMsB = poolMs;
+        t.alternateArrowsShotA = 0;
+        t.alternateArrowsShotB = 0;
+      }
+      if (s.prepDuration > 0) {
+        t.phase = 'prepare';
+        t.previousPhaseBeforePause = null;
+        t.remainingMs = s.prepDuration * 1000;
+        t.totalPhaseMs = s.prepDuration * 1000;
+        state.phaseStartedAt = now;
+        state.phaseInitialMs = s.prepDuration * 1000;
+        audio.playPattern(2, s.buzzerProfile, s.volume, s.muted);
+      } else {
+        enterShoot();
+      }
+      render();
+    }
+
+    function enterShoot() {
+      const s = state.settings;
+      const t = state.timer;
+      const now = Date.now();
+      const isAlt = isAlternateMode();
+      let shootMs = s.shootDuration * 1000;
+      let warningMs = s.warningThreshold * 1000;
+
+      if (isAlt) {
+        if (s.alternateMode === 'team' || s.alternateMode === 'mix_team') {
+          shootMs = t.alternateActiveSide === 'A' ? Math.max(0, t.alternateRemainingMsA) : Math.max(0, t.alternateRemainingMsB);
+          warningMs = s.warningThreshold * 1000;
+        } else {
+          shootMs = (t.shootOffActive || s.roundType === 'shootoff') ? Math.max(5, s.shootDuration) * 1000 : 20 * 1000;
+          warningMs = (t.shootOffActive || s.roundType === 'shootoff') ? Math.max(0, s.warningThreshold) * 1000 : 5 * 1000;
+        }
+      }
+
+      t.phase = (warningMs > 0 && shootMs <= warningMs) ? 'warning' : 'shoot';
+      t.previousPhaseBeforePause = null;
+      t.remainingMs = shootMs;
+      t.totalPhaseMs = shootMs;
+      state.phaseStartedAt = now;
+      state.phaseInitialMs = shootMs;
+      audio.playPattern(1, s.buzzerProfile, s.volume, s.muted);
+      render();
+    }
+
+    function advanceAlternateTurn() {
+      const s = state.settings;
+      const t = state.timer;
+      const now = Date.now();
+      const isTeamOrMix = s.alternateMode === 'team' || s.alternateMode === 'mix_team';
+
+      if (!isTeamOrMix) {
+        if (t.alternateActiveSide === 'A') t.alternateArrowsShotA = (t.alternateArrowsShotA || 0) + 1;
+        else t.alternateArrowsShotB = (t.alternateArrowsShotB || 0) + 1;
+
+        const nextTurn = t.alternateTurnIndex + 1;
+        if (nextTurn < t.alternateTotalTurns) {
+          t.alternateTurnIndex = nextTurn;
+          t.alternateActiveSide = t.alternateActiveSide === 'A' ? 'B' : 'A';
+          enterShoot();
+          return;
+        }
+        t.phase = 'finished';
+        t.remainingMs = 0;
+        audio.playPattern(3, s.buzzerProfile, s.volume, s.muted);
+        render();
+        return;
+      }
+
+      // Team (120d) & Mix Team (80d) Pool Pause/Resume Rotation
+      const elapsed = state.phaseStartedAt > 0 ? Math.max(0, now - state.phaseStartedAt) : 0;
+      if (t.alternateActiveSide === 'A') {
+        t.alternateRemainingMsA = Math.max(0, (state.phaseInitialMs || t.alternateRemainingMsA) - elapsed);
+      } else {
+        t.alternateRemainingMsB = Math.max(0, (state.phaseInitialMs || t.alternateRemainingMsB) - elapsed);
+      }
+
+      const nextTurn = t.alternateTurnIndex + 1;
+      const firstSide = s.alternateFirstShooter || 'A';
+      const secondSide = firstSide === 'A' ? 'B' : 'A';
+
+      if (t.shootOffActive || s.roundType === 'shootoff') {
+        if (nextTurn < t.alternateTotalTurns) {
+          t.alternateTurnIndex = nextTurn;
+          t.alternateActiveSide = secondSide;
+          enterShoot();
+          return;
+        }
+        t.phase = 'finished';
+        t.remainingMs = 0;
+        audio.playPattern(3, s.buzzerProfile, s.volume, s.muted);
+        render();
+        return;
+      }
+
+      if (nextTurn === 1) {
+        t.alternateTurnIndex = 1;
+        t.alternateActiveSide = secondSide;
+        enterShoot();
+        return;
+      }
+      if (nextTurn === 2) {
+        t.alternateTurnIndex = 2;
+        t.alternateActiveSide = firstSide;
+        enterShoot();
+        return;
+      }
+      if (nextTurn === 3) {
+        if (firstSide === 'A') t.alternateRemainingMsA = 0;
+        else t.alternateRemainingMsB = 0;
+        t.alternateTurnIndex = 3;
+        t.alternateActiveSide = secondSide;
+        enterShoot();
+        return;
+      }
+
+      if (secondSide === 'A') t.alternateRemainingMsA = 0;
+      else t.alternateRemainingMsB = 0;
+      t.phase = 'finished';
+      t.remainingMs = 0;
+      audio.playPattern(3, s.buzzerProfile, s.volume, s.muted);
+      render();
+    }
+
+    function completeWave() {
+      const s = state.settings;
+      if (isAlternateMode()) {
+        advanceAlternateTurn();
+        return;
+      }
+      const waves = getWaves();
+      const nextWave = state.timer.waveIndex + 1;
+      if (nextWave < waves.length) {
+        enterPrepare(nextWave);
+        return;
+      }
+      // Round completed
+      state.timer.phase = 'finished';
+      state.timer.remainingMs = 0;
+      audio.playPattern(3, s.buzzerProfile, s.volume, s.muted);
+
+      if (s.roundType === 'makeup' && state.savedBeforeSpecial) {
+        setTimeout(restoreFromMakeUp, 2500);
+      } else if (s.autoAdvanceEnd) {
+        advanceRound();
+        resetToIdle();
+      }
+      render();
+    }
+
+    function restoreFromMakeUp() {
+      if (state.savedBeforeSpecial) {
+        Object.assign(state.settings, state.savedBeforeSpecial);
+        state.savedBeforeSpecial = null;
+      } else {
+        state.settings.roundType = 'qualification';
+      }
+      state.timer.shootOffActive = false;
+      resetToIdle();
+    }
+
+    function setAlternateMode(mode) {
+      const s = state.settings;
+      s.alternateMode = mode;
+      state.timer.shootOffActive = false;
+      if (mode === 'individual') {
+        s.shootDuration = 20;
+        s.warningThreshold = 5;
+        s.totalEnds = 5;
+        if (!s.teamAName || s.teamAName === 'TIM A') s.teamAName = 'PEMANAH A';
+        if (!s.teamBName || s.teamBName === 'TIM B') s.teamBName = 'PEMANAH B';
+      } else if (mode === 'team') {
+        s.shootDuration = 120;
+        s.warningThreshold = 30;
+        s.totalEnds = 4;
+        if (!s.teamAName || s.teamAName === 'PEMANAH A') s.teamAName = 'TIM A';
+        if (!s.teamBName || s.teamBName === 'PEMANAH B') s.teamBName = 'TIM B';
+      } else if (mode === 'mix_team') {
+        s.shootDuration = 80;
+        s.warningThreshold = 20;
+        s.totalEnds = 4;
+        if (!s.teamAName || s.teamAName === 'PEMANAH A') s.teamAName = 'TIM A';
+        if (!s.teamBName || s.teamBName === 'PEMANAH B') s.teamBName = 'TIM B';
+      }
+      persistSettings();
+      resetToIdle();
+    }
+
+    function setAlternateFirstShooter(side) {
+      state.settings.alternateFirstShooter = side;
+      if (state.timer.phase === 'idle' || state.timer.phase === 'finished') {
+        state.timer.alternateActiveSide = side;
+      }
+      persistSettings();
+      render();
+    }
+
+    // --- Timer Interval Tick ---
+    setInterval(() => {
+      const p = state.timer.phase;
+      if (p !== 'prepare' && p !== 'shoot' && p !== 'warning') return;
+      const now = Date.now();
+      const elapsed = now - state.phaseStartedAt;
+      const rem = Math.max(0, state.phaseInitialMs - elapsed);
+      state.timer.remainingMs = rem;
+
+      const isTeamOrMix = isAlternateMode() && (state.settings.alternateMode === 'team' || state.settings.alternateMode === 'mix_team');
+      if (isTeamOrMix && (p === 'shoot' || p === 'warning')) {
+        if (state.timer.alternateActiveSide === 'A') state.timer.alternateRemainingMsA = rem;
+        else state.timer.alternateRemainingMsB = rem;
+      }
+
+      if (rem <= 0) {
+        if (p === 'prepare') {
+          enterShoot();
+        } else {
+          completeWave();
+        }
+      } else if (p === 'shoot' && state.settings.warningThreshold > 0 && rem <= state.settings.warningThreshold * 1000) {
+        state.timer.phase = 'warning';
+      }
+      render();
+    }, 100);
+
+    // --- DOM Elements ---
+    const elDigits = document.getElementById('clockDigits');
+    const elProgressBar = document.getElementById('progressBar');
+    const elLampRed = document.getElementById('lampRed');
+    const elLampYellow = document.getElementById('lampYellow');
+    const elLampGreen = document.getElementById('lampGreen');
+    const elStageBox = document.getElementById('stageBox');
+    const elAltStageBox = document.getElementById('altStageBox');
+    const elPhaseTitle = document.getElementById('txtPhaseTitle');
+    const elPhaseSubtitle = document.getElementById('txtPhaseSubtitle');
+    const elCompTitle = document.getElementById('txtCompTitle');
+    const elRoundBadge = document.getElementById('txtRoundTypeBadge');
+    const elSeriesBadge = document.getElementById('txtSeriesBadge');
+    const elRoundCodeText = document.getElementById('roundCodeText');
+    const elLblRoundBoxSession = document.getElementById('lblRoundBoxSession');
+    const elLblArcherStatus = document.getElementById('lblArcherStatus');
+    const elActiveShooter = document.getElementById('txtActiveShooter');
+    const elNextShooter = document.getElementById('txtNextShooter');
+    const elNextShooterLine = document.getElementById('txtNextShooterLine');
+    const elQuickAbCdBox = document.getElementById('quickAbCdBox');
+    const elBtnWaveAB = document.getElementById('btnWaveAB');
+    const elBtnWaveCD = document.getElementById('btnWaveCD');
+    const elLblPlayPause = document.getElementById('lblPlayPause');
+    const elIconPlay = document.getElementById('iconPlay');
+    const elBtnPlayPause = document.getElementById('btnPlayPause');
+    const elBtnStopBuzzer = document.getElementById('btnStopBuzzer');
+    const elLblStopBuzzer = document.getElementById('lblStopBuzzer');
+    const elBtnStopSetAlt = document.getElementById('btnStopSetAlt');
+    const elTxtSessionBadge = document.getElementById('txtSessionBadge');
+    const elSelectRoundType = document.getElementById('selectRoundType');
+    const elSelectAlternateMode = document.getElementById('selectAlternateMode');
+    const elAltFirstControls = document.getElementById('altFirstControls');
+    const elBtnAltFirstA = document.getElementById('btnAltFirstA');
+    const elBtnAltFirstB = document.getElementById('btnAltFirstB');
+    const elTxtDockRoundCode = document.getElementById('txtDockRoundCode');
+    const elBtnExitMakeUp = document.getElementById('btnExitMakeUp');
+    const elMarqueeBanner = document.getElementById('marqueeBanner');
+    const elMarqueeSpan1 = document.getElementById('marqueeSpan1');
+    const elMarqueeSpan2 = document.getElementById('marqueeSpan2');
+    const elEmergencyOverlay = document.getElementById('emergencyOverlay');
+    const elAltEmergencyOverlay = document.getElementById('altEmergencyOverlay');
+
+    function formatTime(ms, fmt) {
+      const sec = Math.max(0, Math.ceil(ms / 1000));
+      if (fmt === 'mmss') {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+      }
+      return '' + sec;
+    }
+
+    function render() {
+      const s = state.settings;
+      const t = state.timer;
+      const waves = getWaves();
+      const currentWave = waves[t.waveIndex] || 'ALL';
+      const nextWave = waves[t.waveIndex + 1] || '';
+      const isInactive = t.phase === 'idle' || t.phase === 'finished' || t.phase === 'paused';
+
+      // Digits & progress
+      elDigits.textContent = formatTime(t.remainingMs, s.timeFormat);
+      const pct = t.totalPhaseMs > 0 ? Math.max(0, Math.min(100, (t.remainingMs / t.totalPhaseMs) * 100)) : 0;
+      elProgressBar.style.width = pct + '%';
+
+      // Lamp classes
+      let activeLight = 'red';
+      if (t.phase === 'shoot') activeLight = 'green';
+      else if (t.phase === 'warning') activeLight = 'yellow';
+
+      elLampRed.className = "w-14 h-14 sm:w-16 sm:h-16 lg:w-20 lg:h-20 xl:w-24 xl:h-24 rounded-full transition-all duration-150 border-2 flex items-center justify-center " +
+        (activeLight === 'red' ? 'border-red-300 bg-red-500 shadow-[0_0_35px_rgba(239,68,68,0.9)] ' + (t.phase === 'emergency' ? 'animate-emergency' : '') : 'border-red-900/40 bg-red-950/40 opacity-35');
+      elLampYellow.className = "w-14 h-14 sm:w-16 sm:h-16 lg:w-20 lg:h-20 xl:w-24 xl:h-24 rounded-full transition-all duration-150 border-2 flex items-center justify-center " +
+        (activeLight === 'yellow' ? 'border-amber-200 bg-amber-400 shadow-[0_0_35px_rgba(251,191,36,0.9)]' : 'border-amber-900/40 bg-amber-950/40 opacity-35');
+      elLampGreen.className = "w-14 h-14 sm:w-16 sm:h-16 lg:w-20 lg:h-20 xl:w-24 xl:h-24 rounded-full transition-all duration-150 border-2 flex items-center justify-center " +
+        (activeLight === 'green' ? 'border-emerald-200 bg-emerald-500 shadow-[0_0_35px_rgba(16,185,129,0.9)]' : 'border-emerald-900/40 bg-emerald-950/40 opacity-35');
+
+      // Digit color & box border
+      if (t.phase === 'emergency') {
+        elDigits.className = "font-timer font-extrabold leading-none tracking-tight select-none text-red-500 animate-emergency text-[clamp(5rem,20vw,15rem)]";
+        elStageBox.className = "flex-1 min-h-0 rounded-2xl border border-red-500 ring-2 ring-red-500/40 bg-white dark:bg-[#070B13] px-4 sm:px-8 py-3 sm:py-5 flex flex-col lg:flex-row items-center justify-between gap-4 lg:gap-8 relative overflow-hidden transition-colors duration-150";
+        elProgressBar.className = "h-full transition-all duration-150 ease-linear bg-red-500";
+      } else if (activeLight === 'green') {
+        elDigits.className = "font-timer font-extrabold leading-none tracking-tight select-none text-emerald-400 text-[clamp(5rem,20vw,15rem)]";
+        elStageBox.className = "flex-1 min-h-0 rounded-2xl border border-emerald-500/60 bg-white dark:bg-[#070B13] px-4 sm:px-8 py-3 sm:py-5 flex flex-col lg:flex-row items-center justify-between gap-4 lg:gap-8 relative overflow-hidden transition-colors duration-150";
+        elProgressBar.className = "h-full transition-all duration-150 ease-linear bg-emerald-500";
+      } else if (activeLight === 'yellow') {
+        elDigits.className = "font-timer font-extrabold leading-none tracking-tight select-none text-amber-300 text-[clamp(5rem,20vw,15rem)]";
+        elStageBox.className = "flex-1 min-h-0 rounded-2xl border border-amber-400/70 bg-white dark:bg-[#070B13] px-4 sm:px-8 py-3 sm:py-5 flex flex-col lg:flex-row items-center justify-between gap-4 lg:gap-8 relative overflow-hidden transition-colors duration-150";
+        elProgressBar.className = "h-full transition-all duration-150 ease-linear bg-amber-400";
+      } else {
+        elDigits.className = "font-timer font-extrabold leading-none tracking-tight select-none text-slate-900 dark:text-white text-[clamp(5rem,20vw,15rem)]";
+        elStageBox.className = "flex-1 min-h-0 rounded-2xl border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#070B13] px-4 sm:px-8 py-3 sm:py-5 flex flex-col lg:flex-row items-center justify-between gap-4 lg:gap-8 relative overflow-hidden transition-colors duration-150";
+        elProgressBar.className = "h-full transition-all duration-150 ease-linear bg-red-500";
+      }
+
+      // Phase title
+      const phaseNames = {
+        idle: { t: 'SIAP', s: 'Menunggu Aba-Aba Wasit' },
+        prepare: { t: 'PERSIAPAN', s: 'Menuju Garis Tembak · Jangan Menembak' },
+        shoot: { t: 'TEMBAK', s: 'Waktu Menembak Aktif' },
+        warning: { t: 'PERINGATAN', s: 'Sisa Waktu Kritis' },
+        paused: { t: 'JEDA', s: 'Timer Dihentikan Sementara' },
+        finished: { t: 'SELESAI', s: 'Turunkan Busur · Cabut Anak Panah' },
+        emergency: { t: 'DARURAT', s: 'BERHENTI TOTAL · AMANKAN BUSUR' }
+      };
+      elPhaseTitle.textContent = phaseNames[t.phase].t;
+      elPhaseSubtitle.textContent = '— ' + phaseNames[t.phase].s;
+
+      // Header labels
+      elCompTitle.textContent = s.competitionTitle;
+      elRoundBadge.textContent = s.roundType.toUpperCase();
+      const roundCode = getRoundCode();
+      elSeriesBadge.textContent = (s.totalSessions > 1 ? 'SESI ' + s.currentSession + ' · ' : '') + roundCode;
+      elRoundCodeText.textContent = roundCode;
+      elRoundCodeText.className = "font-display font-extrabold tracking-wider leading-none mt-1 text-5xl sm:text-6xl text-slate-900 dark:text-white " + (isInactive ? 'animate-blink' : '');
+
+      elLblRoundBoxSession.textContent = (s.totalSessions > 1 ? 'SESI ' + s.currentSession + ' · ROUND' : 'ROUND');
+      elLblArcherStatus.textContent = isInactive ? 'AKAN BERMAIN' : 'PEMANAH BERMAIN';
+      elActiveShooter.textContent = currentWave;
+      elActiveShooter.className = "font-display font-extrabold text-emerald-600 dark:text-emerald-400 tracking-wider text-5xl sm:text-6xl my-1 " + (isInactive ? 'animate-blink' : '');
+
+      if (nextWave) {
+        elNextShooterLine.style.display = 'block';
+        elNextShooter.textContent = nextWave;
+      } else {
+        elNextShooterLine.style.display = 'none';
+      }
+
+      // Quick AB / CD buttons
+      if (s.sequenceMode === 'AB-CD') {
+        elQuickAbCdBox.style.display = 'flex';
+        elBtnWaveAB.className = "px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer " +
+          (t.waveIndex === 0 ? 'border-emerald-500 bg-emerald-500/20 text-emerald-500' : 'border-slate-700 text-slate-300');
+        elBtnWaveCD.className = "px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer " +
+          (t.waveIndex === 1 ? 'border-emerald-500 bg-emerald-500/20 text-emerald-500' : 'border-slate-700 text-slate-300');
+      } else {
+        elQuickAbCdBox.style.display = 'none';
+      }
+
+      const isAlt = isAlternateMode();
+      const isTeamOrMix = s.alternateMode === 'team' || s.alternateMode === 'mix_team';
+      const isRunning = t.phase === 'prepare' || t.phase === 'shoot' || t.phase === 'warning';
+
+      // Show either Alternate Split-Screen Stage or Standard WA Stage
+      elStageBox.style.display = isAlt ? 'none' : 'flex';
+      elAltStageBox.style.display = isAlt ? 'flex' : 'none';
+
+      if (isAlt) {
+        renderAlternateStage(activeLight, phaseNames[t.phase], isInactive, isTeamOrMix);
+      }
+
+      // Play/Pause button
+      if (isRunning) {
+        elBtnPlayPause.className = "min-h-[44px] px-4 py-2 rounded-xl font-bold text-sm bg-amber-500 hover:bg-amber-400 text-slate-950 flex items-center gap-1.5 cursor-pointer";
+        elLblPlayPause.textContent = "Jeda";
+        elIconPlay.innerHTML = '<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>';
+      } else {
+        elBtnPlayPause.className = "min-h-[44px] px-4 py-2 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 cursor-pointer";
+        elLblPlayPause.textContent = t.phase === 'paused' ? "Lanjut" : "Mulai";
+        elIconPlay.innerHTML = '<polygon points="5 3 19 12 5 21 5 3"></polygon>';
+      }
+
+      // STOP / PINDAH button style
+      if (isAlt && isRunning) {
+        elBtnStopBuzzer.className = "min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm flex items-center gap-1.5 transition-colors cursor-pointer shadow-md";
+        elLblStopBuzzer.textContent = "PINDAH (STOP)";
+        elBtnStopSetAlt.style.display = 'flex';
+      } else {
+        elBtnStopBuzzer.className = "min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm flex items-center gap-1.5 transition-colors cursor-pointer";
+        elLblStopBuzzer.textContent = "STOP";
+        elBtnStopSetAlt.style.display = 'none';
+      }
+
+      // Bottom bar elements
+      elTxtSessionBadge.textContent = 'S' + s.currentSession + '/' + s.totalSessions;
+      elSelectRoundType.value = s.roundType;
+      elSelectAlternateMode.value = s.alternateMode;
+      elSelectAlternateMode.className = isAlt
+        ? "min-h-[44px] px-3 py-2 rounded-xl border border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-xs sm:text-sm cursor-pointer"
+        : "min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-950/80 text-slate-900 dark:text-slate-100 font-bold text-xs sm:text-sm cursor-pointer";
+      elAltFirstControls.style.display = isAlt ? 'flex' : 'none';
+      elBtnAltFirstA.className = "px-2 py-1 rounded-lg text-xs font-bold cursor-pointer " + (s.alternateFirstShooter === 'A' ? 'border border-emerald-500 bg-emerald-500/20 text-emerald-500' : 'text-slate-500');
+      elBtnAltFirstB.className = "px-2 py-1 rounded-lg text-xs font-bold cursor-pointer " + (s.alternateFirstShooter === 'B' ? 'border border-emerald-500 bg-emerald-500/20 text-emerald-500' : 'text-slate-500');
+
+      elTxtDockRoundCode.textContent = isAlt ? ('Set: ' + s.currentEnd + '/' + s.totalEnds) : ('Round: ' + roundCode);
+      elBtnExitMakeUp.style.display = s.roundType === 'makeup' ? 'inline-block' : 'none';
+
+      // Marquee
+      elMarqueeBanner.style.display = isInactive ? 'flex' : 'none';
+      const mText = s.runningText + ' — ' + s.roundType.toUpperCase() + ' (' + roundCode + ')';
+      elMarqueeSpan1.textContent = mText;
+      elMarqueeSpan2.textContent = mText;
+
+      // Emergency
+      elEmergencyOverlay.style.display = t.phase === 'emergency' ? 'flex' : 'none';
+      elAltEmergencyOverlay.style.display = t.phase === 'emergency' ? 'flex' : 'none';
+    }
+
+    function renderAlternateStage(activeLight, phaseInfo, isInactive, isTeamOrMix) {
+      const s = state.settings;
+      const t = state.timer;
+      const isShoot = t.phase === 'shoot' || t.phase === 'warning';
+      const isPrep = t.phase === 'prepare';
+      const isAActive = t.alternateActiveSide === 'A';
+      const isBActive = t.alternateActiveSide === 'B';
+      const isShootOff = t.shootOffActive || s.roundType === 'shootoff';
+
+      document.getElementById('altCompTitle').textContent = s.competitionTitle;
+      document.getElementById('altSetBadge').textContent = 'SET ' + s.currentEnd + ' / ' + s.totalEnds;
+
+      const phaseBadge = document.getElementById('altPhaseBadge');
+      phaseBadge.textContent = phaseInfo.t;
+      phaseBadge.className = "font-display font-extrabold text-xs sm:text-sm tracking-wider px-2.5 py-1 rounded-lg border " +
+        (t.phase === 'emergency' ? 'border-red-500 bg-red-500/20 text-red-500' :
+         activeLight === 'green' ? 'border-emerald-500 bg-emerald-500/20 text-emerald-500' :
+         activeLight === 'yellow' ? 'border-amber-400 bg-amber-400/20 text-amber-400' :
+         'border-slate-400 bg-slate-400/20 text-slate-700 dark:text-slate-300');
+
+      const modeBadge = document.getElementById('altModeBadge');
+      const modeSub = document.getElementById('altModeSub');
+      if (isShootOff) {
+        modeBadge.textContent = isTeamOrMix ? 'SHOOT-OFF BEREGU (' + s.shootDuration + 'd)' : 'SHOOT-OFF ALTERNATE (' + s.shootDuration + 'd)';
+        modeSub.textContent = '(Penentuan pemenang saat nilai seri)';
+      } else if (s.alternateMode === 'team') {
+        modeBadge.textContent = 'ALTERNATE BEREGU (120d POOL)';
+        modeSub.textContent = '(Waktu 120 detik per tim · 6 Panah · Di-pause saat ganti giliran)';
+      } else if (s.alternateMode === 'mix_team') {
+        modeBadge.textContent = 'ALTERNATE MIX TEAM (80d POOL)';
+        modeSub.textContent = '(Waktu 80 detik per tim · 4 Panah · Di-pause saat ganti giliran)';
+      } else {
+        modeBadge.textContent = 'ALTERNATE INDIVIDU (20d / PANAH)';
+        modeSub.textContent = '(Total 3 panah per pemanah · 20 detik per panah · Otomatis bergantian)';
+      }
+
+      // Names & scores
+      const nameA = s.teamAName || (isTeamOrMix ? 'TIM A' : 'PEMANAH A');
+      const nameB = s.teamBName || (isTeamOrMix ? 'TIM B' : 'PEMANAH B');
+      document.getElementById('altNameA').textContent = nameA;
+      document.getElementById('altNameB').textContent = nameB;
+      document.getElementById('altRoleA').textContent = isTeamOrMix ? 'TIM KIRI (A)' : 'PEMANAH KIRI (A)';
+      document.getElementById('altRoleB').textContent = isTeamOrMix ? 'TIM KANAN (B)' : 'PEMANAH KANAN (B)';
+      document.getElementById('lblAltArrowA').textContent = nameA;
+      document.getElementById('lblAltArrowB').textContent = nameB;
+      document.getElementById('altScoreA').textContent = s.scoreA || 0;
+      document.getElementById('altScoreB').textContent = s.scoreB || 0;
+
+      // Digits calculation
+      const basePool = isShootOff ? Math.max(5, s.shootDuration) : (s.alternateMode === 'team' ? 120 : s.alternateMode === 'mix_team' ? 80 : 20);
+      let timeStrA = String(basePool);
+      let timeStrB = String(basePool);
+      if (isTeamOrMix) {
+        timeStrA = formatTime(t.alternateRemainingMsA, s.timeFormat);
+        timeStrB = formatTime(t.alternateRemainingMsB, s.timeFormat);
+      } else {
+        const curStr = formatTime(t.remainingMs, s.timeFormat);
+        if (isAActive && (isShoot || isPrep || t.phase === 'paused')) timeStrA = curStr;
+        else if (isBActive && (isShoot || isPrep || t.phase === 'paused')) timeStrB = curStr;
+      }
+      document.getElementById('altDigitsA').textContent = timeStrA;
+      document.getElementById('altDigitsB').textContent = timeStrB;
+
+      // Card styling for A & B
+      const cardA = document.getElementById('altCardA');
+      const cardB = document.getElementById('altCardB');
+      const baseCard = "flex-1 rounded-2xl border p-4 sm:p-6 flex flex-col justify-between transition-all duration-200 relative overflow-hidden ";
+      cardA.className = baseCard + (isAActive && isShoot ? 'border-emerald-500 ring-4 ring-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-950/20 shadow-[0_0_40px_rgba(16,185,129,0.25)]' :
+        isAActive && isPrep ? 'border-amber-500 ring-2 ring-amber-500/30 bg-amber-500/5' :
+        'border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-900/40 opacity-75');
+      cardB.className = baseCard + (isBActive && isShoot ? 'border-emerald-500 ring-4 ring-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-950/20 shadow-[0_0_40px_rgba(16,185,129,0.25)]' :
+        isBActive && isPrep ? 'border-amber-500 ring-2 ring-amber-500/30 bg-amber-500/5' :
+        'border-slate-200 dark:border-slate-800/80 bg-slate-50 dark:bg-slate-900/40 opacity-75');
+
+      // Digits styling
+      const baseDig = "font-timer font-extrabold leading-none tracking-tight select-none transition-colors duration-100 text-[clamp(4.25rem,12vw,9.5rem)] ";
+      document.getElementById('altDigitsA').className = baseDig + (isAActive && isShoot ? (activeLight === 'yellow' ? 'text-amber-400' : 'text-emerald-400') :
+        isAActive && isPrep ? 'text-red-400' : (isTeamOrMix && !isAActive && isShoot ? 'text-amber-400/80' : 'text-slate-400 dark:text-slate-600'));
+      document.getElementById('altDigitsB').className = baseDig + (isBActive && isShoot ? (activeLight === 'yellow' ? 'text-amber-400' : 'text-emerald-400') :
+        isBActive && isPrep ? 'text-red-400' : (isTeamOrMix && !isBActive && isShoot ? 'text-amber-400/80' : 'text-slate-400 dark:text-slate-600'));
+
+      // Status badges
+      function updateSideStatus(side, active) {
+        const stEl = document.getElementById('altStatus' + side);
+        const txtEl = document.getElementById('altStatusText' + side);
+        const subL = document.getElementById('altSubLeft' + side);
+        const subR = document.getElementById('altSubRight' + side);
+        if (active && isShoot) {
+          stEl.className = "px-3 py-1 rounded-full font-display font-bold text-xs sm:text-sm tracking-wider uppercase inline-flex items-center gap-1.5 bg-emerald-500 text-white shadow-lg animate-pulse";
+          txtEl.textContent = "SEDANG MEMANAH";
+        } else if (active && isPrep) {
+          stEl.className = "px-3 py-1 rounded-full font-display font-bold text-xs sm:text-sm tracking-wider uppercase inline-flex items-center gap-1.5 bg-amber-500 text-slate-950 font-extrabold";
+          txtEl.textContent = "PERSIAPAN (KE GARIS)";
+        } else if (isTeamOrMix && !active && isShoot) {
+          stEl.className = "px-3 py-1 rounded-full font-display font-bold text-xs sm:text-sm tracking-wider uppercase inline-flex items-center gap-1.5 bg-amber-500/20 text-amber-500 border border-amber-500/40";
+          txtEl.textContent = "WAKTU TER-PAUSE";
+        } else {
+          stEl.className = "px-3 py-1 rounded-full font-display font-bold text-xs sm:text-sm tracking-wider uppercase inline-flex items-center gap-1.5 bg-slate-200 dark:bg-slate-800 text-slate-500";
+          txtEl.textContent = "MENUNGGU GILIRAN";
+        }
+        subL.textContent = isTeamOrMix ? ('Sisa Pool Tim ' + side) : ('Durasi: ' + basePool + 'd');
+        if (isTeamOrMix) {
+          subR.textContent = (active && isShoot) ? '● Waktu Berjalan' : (!active ? '⏸ Dihentikan Sementara' : '');
+          subR.className = (active && isShoot) ? 'text-emerald-500 font-bold animate-pulse' : 'text-amber-500 font-medium';
+        } else {
+          subR.textContent = '';
+        }
+      }
+      updateSideStatus('A', isAActive);
+      updateSideStatus('B', isBActive);
+
+      // 3-arrow indicator dots for Individual / 1-arrow for Shoot-Off
+      const arrA = document.getElementById('altArrowsA');
+      const arrB = document.getElementById('altArrowsB');
+      if (isTeamOrMix) {
+        arrA.innerHTML = '';
+        arrB.innerHTML = '';
+      } else {
+        const count = isShootOff ? 1 : 3;
+        let htmlA = '', htmlB = '';
+        for (let idx = 1; idx <= count; idx++) {
+          const curA = (isShoot || isPrep) && isAActive && idx === (t.alternateArrowsShotA || 0) + 1;
+          const doneA = idx <= (t.alternateArrowsShotA || 0);
+          htmlA += '<span class="w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-bold ' +
+            (curA ? 'border-emerald-400 bg-emerald-500 text-white animate-pulse' : doneA ? 'border-emerald-500 bg-emerald-500/40 text-emerald-300' : 'border-slate-600 bg-slate-800 text-slate-500') + '">' + idx + '</span>';
+
+          const curB = (isShoot || isPrep) && isBActive && idx === (t.alternateArrowsShotB || 0) + 1;
+          const doneB = idx <= (t.alternateArrowsShotB || 0);
+          htmlB += '<span class="w-4 h-4 rounded-full border flex items-center justify-center text-[10px] font-bold ' +
+            (curB ? 'border-emerald-400 bg-emerald-500 text-white animate-pulse' : doneB ? 'border-emerald-500 bg-emerald-500/40 text-emerald-300' : 'border-slate-600 bg-slate-800 text-slate-500') + '">' + idx + '</span>';
+        }
+        arrA.innerHTML = htmlA;
+        arrB.innerHTML = htmlB;
+      }
+
+      // Directional Arrow Lamps
+      const btnArrowA = document.getElementById('btnAltArrowA');
+      const btnArrowB = document.getElementById('btnAltArrowB');
+      const b1A = document.getElementById('badge1stA');
+      const b1B = document.getElementById('badge1stB');
+      const baseArrowBtn = "w-full p-2.5 sm:p-3 rounded-xl border flex items-center justify-center gap-2 transition-all cursor-pointer ";
+      btnArrowA.className = baseArrowBtn + (isAActive && (isShoot || isPrep) ? 'border-emerald-500 bg-emerald-500 text-white shadow-[0_0_25px_rgba(16,185,129,0.7)] animate-pulse' :
+        isInactive && s.alternateFirstShooter === 'A' ? 'border-emerald-500 bg-emerald-500/20 text-emerald-500 animate-blink' :
+        'border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300');
+      btnArrowB.className = baseArrowBtn + (isBActive && (isShoot || isPrep) ? 'border-emerald-500 bg-emerald-500 text-white shadow-[0_0_25px_rgba(16,185,129,0.7)] animate-pulse' :
+        isInactive && s.alternateFirstShooter === 'B' ? 'border-emerald-500 bg-emerald-500/20 text-emerald-500 animate-blink' :
+        'border-slate-300 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300');
+      b1A.classList.toggle('hidden', !(isInactive && s.alternateFirstShooter === 'A'));
+      b1B.classList.toggle('hidden', !(isInactive && s.alternateFirstShooter === 'B'));
+
+      // Center dots & turn info
+      document.getElementById('altDotRed').className = "w-3.5 h-3.5 rounded-full " + (activeLight === 'red' ? 'bg-red-500 shadow-[0_0_12px_rgba(239,68,68,0.9)] animate-emergency' : 'bg-red-950 opacity-40');
+      document.getElementById('altDotYellow').className = "w-3.5 h-3.5 rounded-full " + (activeLight === 'yellow' ? 'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)] animate-pulse' : 'bg-amber-950 opacity-40');
+      document.getElementById('altDotGreen').className = "w-3.5 h-3.5 rounded-full " + (activeLight === 'green' ? 'bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.9)]' : 'bg-emerald-950 opacity-40');
+
+      const turnTextEl = document.getElementById('altTurnText');
+      if (isShootOff) {
+        turnTextEl.textContent = isTeamOrMix ? 'Shoot-Off · 1 Termin Tim' : 'Shoot-Off · 1 Panah Penentu';
+      } else if (!isTeamOrMix) {
+        const arrowNum = Math.min(3, Math.max(1, (isAActive ? t.alternateArrowsShotA : t.alternateArrowsShotB) + (isInactive ? 0 : 1)));
+        turnTextEl.textContent = 'Giliran ke-' + Math.min(6, t.alternateTurnIndex + 1) + '/6 · Panah ' + arrowNum + '/3';
+      } else {
+        const terminArr = s.alternateMode === 'mix_team' ? '2 Panah' : '3 Panah';
+        turnTextEl.textContent = t.alternateTurnIndex < 2 ? 'Termin 1 (' + terminArr + ' Awal)' : 'Termin 2 (' + terminArr + ' Akhir)';
+      }
+    }
+
+    // --- Actions ---
+    function handlePlayPause() {
+      audio.ensureContext();
+      const p = state.timer.phase;
+      if (p === 'emergency') return;
+      if (p === 'prepare' || p === 'shoot' || p === 'warning') {
+        const elapsed = Date.now() - state.phaseStartedAt;
+        state.timer.remainingMs = Math.max(0, state.phaseInitialMs - elapsed);
+        state.timer.previousPhaseBeforePause = p;
+        state.timer.phase = 'paused';
+      } else if (p === 'paused' && state.timer.previousPhaseBeforePause) {
+        const prev = state.timer.previousPhaseBeforePause;
+        state.timer.phase = prev;
+        state.timer.previousPhaseBeforePause = null;
+        state.phaseStartedAt = Date.now();
+        state.phaseInitialMs = state.timer.remainingMs;
+      } else if (p === 'finished') {
+        if (state.settings.autoAdvanceEnd) advanceRound();
+        enterPrepare(0);
+      } else {
+        enterPrepare(state.timer.waveIndex || 0);
+      }
+      render();
+    }
+
+    function handleStop() {
+      audio.ensureContext();
+      const p = state.timer.phase;
+      if (p === 'emergency') return;
+
+      // In Alternate Shoot, STOP while shooting immediately advances to the next archer/team
+      if (isAlternateMode() && (p === 'shoot' || p === 'warning')) {
+        advanceAlternateTurn();
+        return;
+      }
+
+      const waves = getWaves();
+      const nextWave = state.timer.waveIndex + 1;
+      // If AB was shooting in AB-CD, STOP immediately initiates CD preparation!
+      if (!isAlternateMode() && state.settings.sequenceMode === 'AB-CD' && nextWave < waves.length) {
+        enterPrepare(nextWave);
+        return;
+      }
+      // Otherwise end round
+      state.timer.phase = 'finished';
+      state.timer.previousPhaseBeforePause = null;
+      state.timer.remainingMs = 0;
+      audio.playPattern(3, state.settings.buzzerProfile, state.settings.volume, state.settings.muted);
+      if (state.settings.roundType === 'makeup' && state.savedBeforeSpecial) {
+        setTimeout(restoreFromMakeUp, 2500);
+      } else if (!isAlternateMode() && state.settings.autoAdvanceEnd) {
+        advanceRound();
+        resetToIdle();
+      }
+      render();
+    }
+
+    function handleNextStep() {
+      audio.ensureContext();
+      const p = state.timer.phase;
+      if (p === 'emergency') return;
+      if (p === 'prepare') {
+        enterShoot();
+      } else if (p === 'shoot' || p === 'warning' || p === 'paused') {
+        completeWave();
+      } else {
+        advanceRound();
+        resetToIdle();
+      }
+    }
+
+    function handleEmergency() {
+      audio.ensureContext();
+      state.timer.phase = 'emergency';
+      state.timer.previousPhaseBeforePause = null;
+      audio.playPattern(5, state.settings.buzzerProfile, state.settings.volume, state.settings.muted);
+      render();
+    }
+
+    // --- Wire Event Handlers ---
+    elBtnPlayPause.addEventListener('click', handlePlayPause);
+    elBtnStopBuzzer.addEventListener('click', handleStop);
+    elBtnStopSetAlt.addEventListener('click', () => { resetToIdle(); });
+    document.getElementById('btnNextStep').addEventListener('click', handleNextStep);
+    document.getElementById('btnResetTimer').addEventListener('click', () => { resetToIdle(); });
+    document.getElementById('btnManualBuzzer').addEventListener('click', () => {
+      audio.playPattern(1, state.settings.buzzerProfile, state.settings.volume, state.settings.muted);
+    });
+    document.getElementById('btnEmergency').addEventListener('click', handleEmergency);
+    document.getElementById('btnResetEmergency').addEventListener('click', () => { resetToIdle(); });
+    document.getElementById('btnAltResetEmergency').addEventListener('click', () => { resetToIdle(); });
+
+    // Alternate Interactive Controls
+    document.getElementById('btnAltArrowA').addEventListener('click', () => { setAlternateFirstShooter('A'); });
+    document.getElementById('btnAltArrowB').addEventListener('click', () => { setAlternateFirstShooter('B'); });
+    elBtnAltFirstA.addEventListener('click', () => { setAlternateFirstShooter('A'); });
+    elBtnAltFirstB.addEventListener('click', () => { setAlternateFirstShooter('B'); });
+    document.getElementById('btnAltSwitchTurn').addEventListener('click', () => {
+      audio.ensureContext();
+      if (state.timer.phase === 'prepare') enterShoot();
+      else if (state.timer.phase === 'shoot' || state.timer.phase === 'warning') advanceAlternateTurn();
+    });
+    elSelectAlternateMode.addEventListener('change', (e) => { setAlternateMode(e.target.value); });
+
+    // Scoreboard +/-
+    document.getElementById('btnScoreAMinus').addEventListener('click', () => { state.settings.scoreA = Math.max(0, (state.settings.scoreA || 0) - 1); persistSettings(); render(); });
+    document.getElementById('btnScoreAPlus').addEventListener('click', () => { state.settings.scoreA = (state.settings.scoreA || 0) + 1; persistSettings(); render(); });
+    document.getElementById('btnScoreBMinus').addEventListener('click', () => { state.settings.scoreB = Math.max(0, (state.settings.scoreB || 0) - 1); persistSettings(); render(); });
+    document.getElementById('btnScoreBPlus').addEventListener('click', () => { state.settings.scoreB = (state.settings.scoreB || 0) + 1; persistSettings(); render(); });
+
+    // Round +/- and reset round 0
+    document.getElementById('btnPrevRound').addEventListener('click', () => {
+      state.settings.currentEnd = Math.max(0, state.settings.currentEnd - 1);
+      resetToIdle();
+    });
+    document.getElementById('btnNextRound').addEventListener('click', () => {
+      state.settings.currentEnd++;
+      resetToIdle();
+    });
+    document.getElementById('btnResetRoundZero').addEventListener('click', () => {
+      state.settings.currentEnd = 0;
+      resetToIdle();
+    });
+
+    // Sessions +/-
+    document.getElementById('btnPrevSession').addEventListener('click', () => {
+      state.settings.currentSession = Math.max(1, state.settings.currentSession - 1);
+      resetToIdle();
+    });
+    document.getElementById('btnNextSession').addEventListener('click', () => {
+      state.settings.currentSession = Math.min(state.settings.totalSessions, state.settings.currentSession + 1);
+      resetToIdle();
+    });
+
+    // Quick wave switch
+    elBtnWaveAB.addEventListener('click', () => { enterPrepare(0); });
+    elBtnWaveCD.addEventListener('click', () => { enterPrepare(1); });
+
+    // Round Mode Selector
+    elSelectRoundType.addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (val === 'shootoff') {
+        document.getElementById('modalShootOff').classList.remove('hidden');
+      } else if (val === 'makeup') {
+        document.getElementById('modalMakeUp').classList.remove('hidden');
+      } else {
+        state.timer.shootOffActive = false;
+        state.settings.roundType = val;
+        resetToIdle();
+      }
+    });
+
+    document.getElementById('btnExitMakeUp').addEventListener('click', restoreFromMakeUp);
+
+    // Volume Slider & Mute
+    const volSlider = document.getElementById('volSlider');
+    const volText = document.getElementById('volText');
+    volSlider.addEventListener('input', (e) => {
+      state.settings.volume = Number(e.target.value);
+      state.settings.muted = state.settings.volume === 0;
+      volText.textContent = state.settings.volume + '%';
+      persistSettings();
+    });
+    document.getElementById('btnToggleMute').addEventListener('click', () => {
+      state.settings.muted = !state.settings.muted;
+      volText.textContent = state.settings.muted ? '0%' : state.settings.volume + '%';
+      persistSettings();
+    });
+
+    // Theme toggle
+    document.getElementById('btnToggleTheme').addEventListener('click', () => {
+      document.documentElement.classList.toggle('dark');
+      const isDark = document.documentElement.classList.contains('dark');
+      document.getElementById('themeLabel').textContent = isDark ? 'Mode Terang' : 'Mode Gelap';
+    });
+
+    // Fullscreen toggle
+    function toggleFs() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        document.getElementById('topBar').classList.add('hidden');
+        document.getElementById('fsCornerBar').classList.remove('hidden');
+      } else {
+        document.exitFullscreen().catch(() => {});
+        document.getElementById('topBar').classList.remove('hidden');
+        document.getElementById('fsCornerBar').classList.add('hidden');
+        document.getElementById('controlDock').classList.remove('hidden');
+      }
+    }
+    document.getElementById('btnFullscreen').addEventListener('click', toggleFs);
+    document.getElementById('btnExitFs').addEventListener('click', toggleFs);
+    document.getElementById('btnToggleFsControls').addEventListener('click', () => {
+      const dock = document.getElementById('controlDock');
+      const hidden = dock.classList.toggle('hidden');
+      document.getElementById('btnToggleFsControls').textContent = hidden ? 'Tampilkan Tombol' : 'Sembunyikan Tombol';
+    });
+
+    // Modals open/close
+    document.getElementById('btnOpenSettings').addEventListener('click', () => {
+      document.getElementById('modalSettings').classList.remove('hidden');
+    });
+    document.querySelectorAll('.btnCloseModal').forEach(b => b.addEventListener('click', () => {
+      document.getElementById('modalSettings').classList.add('hidden');
+      persistSettings();
+      resetToIdle();
+    }));
+
+    document.getElementById('btnOpenShootOff').addEventListener('click', () => {
+      document.getElementById('modalShootOff').classList.remove('hidden');
+    });
+    document.querySelectorAll('.btnCloseShootOff').forEach(b => b.addEventListener('click', () => {
+      document.getElementById('modalShootOff').classList.add('hidden');
+    }));
+
+    document.getElementById('btnOpenMakeUp').addEventListener('click', () => {
+      document.getElementById('modalMakeUp').classList.remove('hidden');
+    });
+    document.querySelectorAll('.btnCloseMakeUp').forEach(b => b.addEventListener('click', () => {
+      document.getElementById('modalMakeUp').classList.add('hidden');
+    }));
+
+    // Shoot-Off activations
+    document.getElementById('btnActivateSoInd').addEventListener('click', () => {
+      if (!state.savedBeforeSpecial) state.savedBeforeSpecial = { ...state.settings };
+      state.settings.roundType = 'shootoff';
+      state.settings.alternateMode = 'individual';
+      state.timer.shootOffActive = true;
+      state.timer.shootOffType = 'individual';
+      state.settings.prepDuration = Number(document.getElementById('inpSoIndPrep').value);
+      state.settings.shootDuration = Number(document.getElementById('inpSoIndShoot').value);
+      state.settings.warningThreshold = 5;
+      document.getElementById('modalShootOff').classList.add('hidden');
+      resetToIdle();
+    });
+    document.getElementById('btnActivateSoTeam').addEventListener('click', () => {
+      if (!state.savedBeforeSpecial) state.savedBeforeSpecial = { ...state.settings };
+      state.settings.roundType = 'shootoff';
+      state.settings.alternateMode = 'team';
+      state.timer.shootOffActive = true;
+      state.timer.shootOffType = 'team';
+      state.settings.prepDuration = Number(document.getElementById('inpSoTeamPrep').value);
+      state.settings.shootDuration = Number(document.getElementById('inpSoTeamShoot').value);
+      state.settings.warningThreshold = 15;
+      document.getElementById('modalShootOff').classList.add('hidden');
+      resetToIdle();
+    });
+
+    // Make Up Arrows Apply
+    document.querySelectorAll('.btnMuArrow').forEach(b => b.addEventListener('click', (e) => {
+      document.querySelectorAll('.btnMuArrow').forEach(x => {
+        x.className = "btnMuArrow py-2 rounded-xl border border-slate-700 font-timer font-bold text-base";
+      });
+      e.target.className = "btnMuArrow py-2 rounded-xl border border-sky-500 bg-sky-500 text-white font-timer font-bold text-base";
+      const cnt = Number(e.target.dataset.val);
+      const rate = Number(document.getElementById('inpMuSecPerArr').value);
+      document.getElementById('inpMuTotalSec').value = cnt * rate;
+      document.getElementById('inpMuLabel').value = 'MAKE UP (' + cnt + ' PANAH)';
+    }));
+    document.getElementById('btnApplyMakeUp').addEventListener('click', () => {
+      if (!state.savedBeforeSpecial) state.savedBeforeSpecial = { ...state.settings };
+      state.settings.roundType = 'makeup';
+      state.settings.makeUpLabel = document.getElementById('inpMuLabel').value;
+      state.settings.prepDuration = Number(document.getElementById('inpMuPrepSec').value);
+      state.settings.shootDuration = Number(document.getElementById('inpMuTotalSec').value);
+      state.settings.warningThreshold = Math.min(30, Math.floor(state.settings.shootDuration / 3));
+      document.getElementById('modalMakeUp').classList.add('hidden');
+      resetToIdle();
+    });
+
+    // Settings Tabs
+    document.querySelectorAll('.tabBtn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        document.querySelectorAll('.tabBtn').forEach(b => {
+          b.className = "tabBtn px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 cursor-pointer";
+        });
+        e.target.className = "tabBtn px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-b-2 border-emerald-500 text-emerald-600 dark:text-emerald-400 bg-emerald-500/5 cursor-pointer";
+        document.querySelectorAll('.tabContent').forEach(c => c.classList.add('hidden'));
+        document.getElementById(e.target.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    // Populate Presets
+    const presetBox = document.getElementById('presetContainer');
+    PRESETS.forEach(p => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = "text-left p-3.5 rounded-xl border border-slate-700 hover:border-slate-500 cursor-pointer";
+      card.innerHTML = '<span class="text-xs font-semibold text-emerald-400">' + p.category + '</span>' +
+        '<div class="font-bold text-sm mt-1">' + p.name + '</div>' +
+        '<div class="text-xs text-slate-400 mt-1">' + p.prepDuration + 'd prep · ' + p.shootDuration + 'd shoot · ' + p.warningThreshold + 'd warn</div>';
+      card.onclick = () => {
+        state.settings.prepDuration = p.prepDuration;
+        state.settings.shootDuration = p.shootDuration;
+        state.settings.warningThreshold = p.warningThreshold;
+        state.settings.sequenceMode = p.sequenceMode;
+        state.settings.totalEnds = p.totalEnds;
+        state.settings.alternateMode = p.alternateMode || 'none';
+        document.getElementById('inpPrepDur').value = p.prepDuration;
+        document.getElementById('inpShootDur').value = p.shootDuration;
+        document.getElementById('inpWarnDur').value = p.warningThreshold;
+        if (p.alternateMode && p.alternateMode !== 'none') setAlternateMode(p.alternateMode);
+      };
+      presetBox.appendChild(card);
+    });
+
+    // Populate Sound Profiles
+    const spBox = document.getElementById('soundProfilesBox');
+    const PROFILES = [
+      { id: 'whistle', name: 'Peluit Wasit (Official Pea Whistle)', desc: 'Suara peluit standar World Archery dengan getaran 42Hz' },
+      { id: 'horn', name: 'Horn Arena (World Archery Horn)', desc: 'Klakson elektronik nada tegas untuk arena outdoor' },
+      { id: 'buzzer', name: 'Buzzer Digital', desc: 'Nada elektronik tajam berfrekuensi tinggi' },
+      { id: 'bell', name: 'Bell / Gong Olahraga', desc: 'Dentang lonceng arena yang jernih' }
+    ];
+    PROFILES.forEach(p => {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = "p-3.5 rounded-xl border text-left cursor-pointer border-slate-700 hover:border-emerald-500";
+      item.innerHTML = '<div class="font-bold text-sm">' + p.name + '</div><div class="text-xs text-slate-400 mt-1">' + p.desc + '</div>';
+      item.onclick = () => {
+        state.settings.buzzerProfile = p.id;
+        audio.playPattern(1, p.id, state.settings.volume, false);
+      };
+      spBox.appendChild(item);
+    });
+
+    document.querySelectorAll('.btnTestWhistle').forEach(b => {
+      b.addEventListener('click', (e) => {
+        const cnt = Number(e.currentTarget.dataset.cnt);
+        audio.playPattern(cnt, state.settings.buzzerProfile, state.settings.volume, false);
+      });
+    });
+
+    // Format toggle
+    document.getElementById('btnFmtSec').addEventListener('click', () => {
+      state.settings.timeFormat = 'seconds';
+      document.getElementById('btnFmtSec').className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white";
+      document.getElementById('btnFmtMmss').className = "px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-400";
+      render();
+    });
+    document.getElementById('btnFmtMmss').addEventListener('click', () => {
+      state.settings.timeFormat = 'mmss';
+      document.getElementById('btnFmtMmss').className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white";
+      document.getElementById('btnFmtSec').className = "px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-400";
+      render();
+    });
+
+    // Inputs sync
+    document.getElementById('inpPrepDur').addEventListener('change', e => state.settings.prepDuration = Number(e.target.value));
+    document.getElementById('inpShootDur').addEventListener('change', e => state.settings.shootDuration = Number(e.target.value));
+    document.getElementById('inpWarnDur').addEventListener('change', e => state.settings.warningThreshold = Number(e.target.value));
+    document.getElementById('inpTotalSessions').addEventListener('change', e => state.settings.totalSessions = Number(e.target.value));
+    document.getElementById('inpPracticeRounds').addEventListener('change', e => state.settings.practiceRounds = Number(e.target.value));
+    document.getElementById('inpQualRounds').addEventListener('change', e => state.settings.qualificationRounds = Number(e.target.value));
+    document.getElementById('inpCurrentSession').addEventListener('change', e => state.settings.currentSession = Number(e.target.value));
+    document.getElementById('chkRotate').addEventListener('change', e => state.settings.abCdRotate = e.target.checked);
+    document.getElementById('chkAutoAdvance').addEventListener('change', e => state.settings.autoAdvanceEnd = e.target.checked);
+    document.getElementById('inpCompTitle').addEventListener('input', e => { state.settings.competitionTitle = e.target.value; render(); });
+    document.getElementById('inpRunningText').addEventListener('input', e => { state.settings.runningText = e.target.value; render(); });
+    document.getElementById('inpTeamAName').addEventListener('input', e => { state.settings.teamAName = e.target.value; render(); });
+    document.getElementById('inpTeamBName').addEventListener('input', e => { state.settings.teamBName = e.target.value; render(); });
+
+    document.querySelectorAll('.btnAltMode').forEach(b => b.addEventListener('click', e => {
+      document.querySelectorAll('.btnAltMode').forEach(x => x.className = "btnAltMode p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs font-bold text-center cursor-pointer");
+      e.currentTarget.className = "btnAltMode p-2.5 rounded-xl border border-emerald-500 bg-emerald-500/10 text-xs font-bold text-center cursor-pointer";
+      setAlternateMode(e.currentTarget.dataset.alt);
+    }));
+
+    document.querySelectorAll('.btnNsp').forEach(b => b.addEventListener('click', e => {
+      state.settings.nextSessionPracticeRounds = Number(e.target.dataset.val);
+      document.querySelectorAll('.btnNsp').forEach(x => x.className = "btnNsp w-8 h-8 rounded-lg border border-slate-700 bg-slate-900 font-bold text-xs");
+      e.target.className = "btnNsp w-8 h-8 rounded-lg border border-emerald-500 bg-emerald-600 text-white font-bold text-xs";
+    }));
+
+    document.querySelectorAll('.btnSeq').forEach(b => b.addEventListener('click', e => {
+      document.querySelectorAll('.btnSeq').forEach(x => x.className = "btnSeq p-3 rounded-xl border border-slate-700 text-left");
+      const target = e.currentTarget;
+      target.className = "btnSeq p-3 rounded-xl border border-emerald-500 bg-emerald-500/10 text-left";
+      state.settings.sequenceMode = target.dataset.seq;
+    }));
+
+    // Keyboard Shortcuts (PC)
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        handlePlayPause();
+      } else if (e.key === 'x' || e.key === 'X') {
+        e.preventDefault();
+        handleStop();
+      } else if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        handleNextStep();
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        resetToIdle();
+      } else if (e.key === 'o' || e.key === 'O') {
+        e.preventDefault();
+        state.settings.currentEnd = 0;
+        resetToIdle();
+      } else if (e.key === 'b' || e.key === 'B') {
+        e.preventDefault();
+        audio.playPattern(1, state.settings.buzzerProfile, state.settings.volume, state.settings.muted);
+      } else if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        document.getElementById('modalShootOff').classList.remove('hidden');
+      } else if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        document.getElementById('modalMakeUp').classList.remove('hidden');
+      } else if (e.key === 'e' || e.key === 'E') {
+        e.preventDefault();
+        if (state.timer.phase === 'emergency') resetToIdle();
+        else handleEmergency();
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFs();
+      }
+    });
+
+    // Initial render
+    resetToIdle();
+  </script>
+</body>
+</html>

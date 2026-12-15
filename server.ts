@@ -137,6 +137,16 @@ function getActiveAlternateLabel(
     : settings.teamBName || 'PEMANAH B';
 }
 
+function getAlternatePoolMs(
+  settings: CompetitionSettings,
+  shootOffActive = false
+): number {
+  if (shootOffActive) return Math.max(5, settings.shootDuration) * 1000;
+  if (settings.alternateMode === 'team') return 120 * 1000;
+  if (settings.alternateMode === 'mix_team') return 80 * 1000;
+  return 20 * 1000;
+}
+
 function getAlternateTotalTurns(
   settings: CompetitionSettings,
   shootOffActive: boolean
@@ -144,7 +154,10 @@ function getAlternateTotalTurns(
   if (shootOffActive) {
     return 2;
   }
-  return Math.max(1, settings.alternateArrowsPerSet) * 2;
+  if (settings.alternateMode === 'team' || settings.alternateMode === 'mix_team') {
+    return 4; // 2 termin per tim (A1, B1, A2, B2)
+  }
+  return 6; // 3 panah bergantian (total 6 turn) untuk individual
 }
 
 function advanceRoundProgression(settings: CompetitionSettings): void {
@@ -213,11 +226,16 @@ function createInitialTimerState(settings: CompetitionSettings): TimerState {
       )
     : waves[1] || '';
 
+  const poolMs = getAlternatePoolMs(settings, settings.roundType === 'shootoff');
+  const initialDurationMs = isAlternate
+    ? poolMs
+    : settings.shootDuration * 1000;
+
   return {
     phase: 'idle',
     previousPhaseBeforePause: null,
-    remainingMs: settings.shootDuration * 1000,
-    totalPhaseMs: settings.shootDuration * 1000,
+    remainingMs: initialDurationMs,
+    totalPhaseMs: initialDurationMs,
     activeDetail,
     nextDetail,
     waveIndex: 0,
@@ -225,6 +243,11 @@ function createInitialTimerState(settings: CompetitionSettings): TimerState {
     alternateTurnIndex: 0,
     alternateTotalTurns: totalTurns,
     alternateActiveSide: settings.alternateFirstShooter,
+    alternateRemainingMsA: poolMs,
+    alternateRemainingMsB: poolMs,
+    alternateArrowsShotA: 0,
+    alternateArrowsShotB: 0,
+    alternateRotationPhase: 1,
     shootOffActive: settings.roundType === 'shootoff',
     shootOffType: 'individual',
     makeUpActive: settings.roundType === 'makeup',
@@ -351,6 +374,15 @@ function enterPreparePhase(
     ? getAlternateTotalTurns(room.settings, room.timer.shootOffActive)
     : 1;
 
+  if (isAlternate) {
+    const poolMs = getAlternatePoolMs(room.settings, room.timer.shootOffActive);
+    room.timer.alternateRemainingMsA = poolMs;
+    room.timer.alternateRemainingMsB = poolMs;
+    room.timer.alternateArrowsShotA = 0;
+    room.timer.alternateArrowsShotB = 0;
+    room.timer.alternateRotationPhase = 1;
+  }
+
   room.timer.activeDetail = isAlternate
     ? getActiveAlternateLabel(room.settings, side)
     : waves[waveIndex] || 'ALL';
@@ -375,8 +407,34 @@ function enterPreparePhase(
 
 function enterShootPhase(room: RoomSession, withWhistle: boolean): void {
   const now = Date.now();
-  const shootMs = Math.max(1, room.settings.shootDuration) * 1000;
-  const warningMs = Math.max(0, room.settings.warningThreshold) * 1000;
+  const isAlternate =
+    (room.settings.alternateMode !== 'none' || room.timer.shootOffActive) &&
+    !room.timer.makeUpActive;
+
+  let shootMs = Math.max(1, room.settings.shootDuration) * 1000;
+  let warningMs = Math.max(0, room.settings.warningThreshold) * 1000;
+
+  if (isAlternate) {
+    if (
+      room.settings.alternateMode === 'team' ||
+      room.settings.alternateMode === 'mix_team'
+    ) {
+      shootMs =
+        room.timer.alternateActiveSide === 'A'
+          ? Math.max(0, room.timer.alternateRemainingMsA)
+          : Math.max(0, room.timer.alternateRemainingMsB);
+      warningMs = room.settings.warningThreshold * 1000;
+    } else {
+      // Individual alternate / Shoot-Off Individu: 20 detik per panah (atau durasi shootoff)
+      shootMs = room.timer.shootOffActive
+        ? Math.max(5, room.settings.shootDuration) * 1000
+        : 20 * 1000;
+      warningMs = room.timer.shootOffActive
+        ? Math.max(0, room.settings.warningThreshold) * 1000
+        : 5 * 1000;
+    }
+  }
+
   const initialPhase: TimerPhase =
     warningMs > 0 && shootMs <= warningMs ? 'warning' : 'shoot';
 
@@ -392,6 +450,122 @@ function enterShootPhase(room: RoomSession, withWhistle: boolean): void {
   room.timer.updatedAt = now;
 }
 
+function advanceAlternateTurn(room: RoomSession): void {
+  const now = Date.now();
+  const s = room.settings;
+  const t = room.timer;
+  const isTeamOrMix =
+    s.alternateMode === 'team' || s.alternateMode === 'mix_team';
+
+  if (!isTeamOrMix) {
+    // Individual Alternate (3 anak panah masing-masing, bergantian A & B)
+    if (t.alternateActiveSide === 'A') {
+      t.alternateArrowsShotA = (t.alternateArrowsShotA || 0) + 1;
+    } else {
+      t.alternateArrowsShotB = (t.alternateArrowsShotB || 0) + 1;
+    }
+
+    const nextTurn = t.alternateTurnIndex + 1;
+    if (nextTurn < t.alternateTotalTurns) {
+      const nextSide = t.alternateActiveSide === 'A' ? 'B' : 'A';
+      t.alternateTurnIndex = nextTurn;
+      t.alternateActiveSide = nextSide;
+      t.activeDetail = getActiveAlternateLabel(s, nextSide);
+      t.nextDetail =
+        nextTurn + 1 < t.alternateTotalTurns
+          ? getActiveAlternateLabel(s, nextSide === 'A' ? 'B' : 'A')
+          : '';
+      enterShootPhase(room, true);
+      return;
+    }
+
+    // Seluruh panah selesai (6 tembakan total)
+    t.phase = 'finished';
+    t.remainingMs = 0;
+    t.updatedAt = now;
+    emitWhistle(room, 3, 'Set Selesai');
+    return;
+  }
+
+  // BEREGU (120d pool) & MIX TEAM (80d pool)
+  // Simpan sisa waktu tim yang baru selesai menembak
+  const elapsed = Math.max(0, now - room.phaseStartedAt);
+  if (t.alternateActiveSide === 'A') {
+    t.alternateRemainingMsA = Math.max(
+      0,
+      (room.phaseInitialRemainingMs || t.alternateRemainingMsA) - elapsed
+    );
+  } else {
+    t.alternateRemainingMsB = Math.max(
+      0,
+      (room.phaseInitialRemainingMs || t.alternateRemainingMsB) - elapsed
+    );
+  }
+
+  const nextTurn = t.alternateTurnIndex + 1;
+  const firstSide = s.alternateFirstShooter;
+  const secondSide = firstSide === 'A' ? 'B' : 'A';
+
+  if (t.shootOffActive) {
+    // Team Shoot-Off: 1 turn per team
+    if (nextTurn < t.alternateTotalTurns) {
+      t.alternateTurnIndex = nextTurn;
+      t.alternateActiveSide = secondSide;
+      t.activeDetail = getActiveAlternateLabel(s, secondSide);
+      t.nextDetail = '';
+      enterShootPhase(room, true);
+      return;
+    }
+    t.phase = 'finished';
+    t.remainingMs = 0;
+    t.updatedAt = now;
+    emitWhistle(room, 3, 'Shoot-Off Selesai');
+    return;
+  }
+
+  if (nextTurn === 1) {
+    // Termin 1: Tim 1 selesai -> PAUSE waktu Tim 1, pindah ke Tim 2
+    t.alternateTurnIndex = 1;
+    t.alternateActiveSide = secondSide;
+    t.activeDetail = getActiveAlternateLabel(s, secondSide);
+    t.nextDetail = getActiveAlternateLabel(s, firstSide);
+    enterShootPhase(room, true);
+    return;
+  }
+
+  if (nextTurn === 2) {
+    // Termin 1: Tim 2 selesai -> PAUSE waktu Tim 2, pindah kembali ke Tim 1 (Termin 2)
+    t.alternateTurnIndex = 2;
+    t.alternateActiveSide = firstSide;
+    t.activeDetail = getActiveAlternateLabel(s, firstSide);
+    t.nextDetail = getActiveAlternateLabel(s, secondSide);
+    enterShootPhase(room, true);
+    return;
+  }
+
+  if (nextTurn === 3) {
+    // Termin 2: Tim 1 selesai -> waktu Tim 1 jadi 0, pindah ke Tim 2 untuk termin terakhir
+    if (firstSide === 'A') t.alternateRemainingMsA = 0;
+    else t.alternateRemainingMsB = 0;
+
+    t.alternateTurnIndex = 3;
+    t.alternateActiveSide = secondSide;
+    t.activeDetail = getActiveAlternateLabel(s, secondSide);
+    t.nextDetail = '';
+    enterShootPhase(room, true);
+    return;
+  }
+
+  // nextTurn >= 4: Kedua tim sudah selesai 2 termin tembakan
+  if (secondSide === 'A') t.alternateRemainingMsA = 0;
+  else t.alternateRemainingMsB = 0;
+
+  t.phase = 'finished';
+  t.remainingMs = 0;
+  t.updatedAt = now;
+  emitWhistle(room, 3, 'Set Selesai');
+}
+
 function completeWaveOrTurn(room: RoomSession): void {
   const now = Date.now();
   const isAlternate =
@@ -399,27 +573,7 @@ function completeWaveOrTurn(room: RoomSession): void {
     !room.timer.makeUpActive;
 
   if (isAlternate) {
-    const nextTurn = room.timer.alternateTurnIndex + 1;
-    if (nextTurn < room.timer.alternateTotalTurns) {
-      const nextSide = room.timer.alternateActiveSide === 'A' ? 'B' : 'A';
-      room.timer.alternateTurnIndex = nextTurn;
-      room.timer.alternateActiveSide = nextSide;
-      room.timer.activeDetail = getActiveAlternateLabel(room.settings, nextSide);
-      room.timer.nextDetail =
-        nextTurn + 1 < room.timer.alternateTotalTurns
-          ? getActiveAlternateLabel(
-              room.settings,
-              nextSide === 'A' ? 'B' : 'A'
-            )
-          : '';
-      enterShootPhase(room, true);
-      return;
-    }
-
-    room.timer.phase = 'finished';
-    room.timer.remainingMs = 0;
-    room.timer.updatedAt = now;
-    emitWhistle(room, 3, 'Round Selesai');
+    advanceAlternateTurn(room);
     return;
   }
 
@@ -461,6 +615,7 @@ function resetTimerToIdle(room: RoomSession): void {
     (room.settings.alternateMode !== 'none' || room.timer.shootOffActive) &&
     !room.timer.makeUpActive;
   const side = room.settings.alternateFirstShooter;
+  const poolMs = getAlternatePoolMs(room.settings, room.timer.shootOffActive);
 
   room.timer.phase = 'idle';
   room.timer.previousPhaseBeforePause = null;
@@ -471,14 +626,25 @@ function resetTimerToIdle(room: RoomSession): void {
     ? getAlternateTotalTurns(room.settings, room.timer.shootOffActive)
     : 1;
   room.timer.alternateActiveSide = side;
+  room.timer.alternateRemainingMsA = poolMs;
+  room.timer.alternateRemainingMsB = poolMs;
+  room.timer.alternateArrowsShotA = 0;
+  room.timer.alternateArrowsShotB = 0;
+  room.timer.alternateRotationPhase = 1;
+
   room.timer.activeDetail = isAlternate
     ? getActiveAlternateLabel(room.settings, side)
     : waves[0] || 'ALL';
   room.timer.nextDetail = isAlternate
     ? getActiveAlternateLabel(room.settings, side === 'A' ? 'B' : 'A')
     : waves[1] || '';
-  room.timer.remainingMs = room.settings.shootDuration * 1000;
-  room.timer.totalPhaseMs = room.settings.shootDuration * 1000;
+
+  const initialMs = isAlternate
+    ? poolMs
+    : room.settings.shootDuration * 1000;
+
+  room.timer.remainingMs = initialMs;
+  room.timer.totalPhaseMs = initialMs;
   room.timer.updatedAt = Date.now();
 }
 
@@ -506,6 +672,15 @@ function handleCommand(room: RoomSession, cmd: TimerCommand): void {
       const isAlternate =
         (room.settings.alternateMode !== 'none' || room.timer.shootOffActive) &&
         !room.timer.makeUpActive;
+
+      // Jika sedang Alternate Shoot dan pemanah/tim sedang menembak, tombol STOP memindahkan giliran ke pemanah/tim berikutnya
+      if (
+        isAlternate &&
+        (room.timer.phase === 'shoot' || room.timer.phase === 'warning')
+      ) {
+        advanceAlternateTurn(room);
+        break;
+      }
 
       if (!isAlternate) {
         const waves = getWaveList(room.settings);
@@ -829,6 +1004,63 @@ function handleCommand(room: RoomSession, cmd: TimerCommand): void {
       break;
     }
 
+    case 'SWITCH_ALTERNATE_TURN': {
+      if (room.timer.phase === 'emergency') return;
+      const isAlternate =
+        (room.settings.alternateMode !== 'none' || room.timer.shootOffActive) &&
+        !room.timer.makeUpActive;
+      if (isAlternate) {
+        if (room.timer.phase === 'prepare') {
+          enterShootPhase(room, true);
+        } else if (
+          room.timer.phase === 'shoot' ||
+          room.timer.phase === 'warning'
+        ) {
+          advanceAlternateTurn(room);
+        }
+      }
+      break;
+    }
+
+    case 'SET_ALTERNATE_FIRST': {
+      const side = cmd.payload?.alternateFirstShooter === 'B' ? 'B' : 'A';
+      room.settings.alternateFirstShooter = side;
+      if (room.timer.phase === 'idle' || room.timer.phase === 'finished') {
+        room.timer.alternateActiveSide = side;
+        room.timer.activeDetail = getActiveAlternateLabel(room.settings, side);
+        room.timer.nextDetail = getActiveAlternateLabel(
+          room.settings,
+          side === 'A' ? 'B' : 'A'
+        );
+        room.timer.updatedAt = now;
+      }
+      break;
+    }
+
+    case 'SET_ALTERNATE_MODE': {
+      const mode = cmd.payload?.alternateMode || 'none';
+      room.settings.alternateMode = mode;
+      if (mode === 'individual') {
+        room.settings.shootDuration = 20;
+        room.settings.warningThreshold = 5;
+        room.settings.alternateArrowsPerSet = 3;
+        room.settings.totalEnds = 5;
+      } else if (mode === 'team') {
+        room.settings.shootDuration = 120;
+        room.settings.warningThreshold = 30;
+        room.settings.alternateArrowsPerSet = 6;
+        room.settings.totalEnds = 4;
+      } else if (mode === 'mix_team') {
+        room.settings.shootDuration = 80;
+        room.settings.warningThreshold = 20;
+        room.settings.alternateArrowsPerSet = 4;
+        room.settings.totalEnds = 4;
+      }
+      room.settings.showScoreboard = mode !== 'none';
+      resetTimerToIdle(room);
+      break;
+    }
+
     case 'TEST_WHISTLE': {
       const count = cmd.payload?.whistleCount || 1;
       emitWhistle(room, count, 'Buzzer Manual');
@@ -861,8 +1093,22 @@ setInterval(() => {
     const nextRemaining = Math.max(0, room.phaseInitialRemainingMs - elapsed);
     room.timer.remainingMs = nextRemaining;
     room.timer.updatedAt = now;
-    const nextSec = Math.ceil(nextRemaining / 1000);
 
+    // Deduct from pool if team / mix_team
+    const isTeamOrMix =
+      (room.settings.alternateMode === 'team' ||
+        room.settings.alternateMode === 'mix_team') &&
+      !room.timer.makeUpActive;
+
+    if (isTeamOrMix && (phase === 'shoot' || phase === 'warning')) {
+      if (room.timer.alternateActiveSide === 'A') {
+        room.timer.alternateRemainingMsA = nextRemaining;
+      } else {
+        room.timer.alternateRemainingMsB = nextRemaining;
+      }
+    }
+
+    const nextSec = Math.ceil(nextRemaining / 1000);
     let changed = prevSec !== nextSec;
 
     if (nextRemaining <= 0) {
